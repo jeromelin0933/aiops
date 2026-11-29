@@ -87,6 +87,9 @@ def environment(case, tmp_path, outcome=None):
     if config.version == "2.0":
         raw["causal_rule_policy_id"] = config.causal_rule_policy_id
         raw["causal_rule_policy_version"] = config.causal_rule_policy_version
+    if config.provider_wire_schema is not None:
+        raw['provider_wire_schema'] = asdict(config.provider_wire_schema)
+        raw['provider_wire_schema_commitment'] = config.provider_wire_schema_commitment
     resource = tmp_path / "generation.json"
     resource.write_text(json.dumps(raw), encoding="utf-8")
     store = CandidateDStore(tmp_path / "candidate_d.sqlite", resource_config_path=resource)

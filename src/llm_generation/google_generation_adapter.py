@@ -8,7 +8,8 @@ from importlib.metadata import PackageNotFoundError, version
 from time import monotonic
 from typing import Any
 
-from .contracts import InvocationMetadata, ProviderBoundaryEvidence
+from .contracts import (InvocationMetadata, ProviderBoundaryEvidence,
+                        SAFE_PROVIDER_ERROR_REASONS, normalized_provider_field_path)
 from .service import (
     ProviderCapability, ProviderFailureKind, ProviderInvocationError,
     ProviderRequest, ProviderResponse,
@@ -21,6 +22,7 @@ GEMINI35_MODEL = "gemini-3.5-flash-lite"
 GEMINI35_PROFILE = "demo-google-gemini35-flash-lite-generation-profile-v1"
 GEMINI35_PROFILE_VERSION = "1"
 GEMINI35_STRUCTURED_PROFILE_VERSION = "2"
+GEMINI35_WIRE_PROFILE_VERSION = "3"
 GEMINI35_SDK = "2.25.0"
 
 
@@ -43,6 +45,41 @@ def _model_observation(response: Any, expected: str) -> str:
     if type(value) is not str or not value.strip():
         return "UNKNOWN"
     return "MATCHED" if value == expected else "MISMATCH"
+
+
+def _field_diagnostics(exc):
+    """Read typed SDK error details only; never parse messages/descriptions."""
+    from google.genai import errors
+    if not isinstance(exc, errors.APIError):
+        return None, None
+    raw = _attribute(exc, "details")
+    if type(raw) is not dict:
+        return None, None
+    error = raw.get("error", raw)
+    if type(error) is not dict:
+        return None, None
+    details = error.get("details")
+    if type(details) is not list or len(details) > 16:
+        return None, None
+    paths, reasons = set(), set()
+    for item in details:
+        if type(item) is not dict:
+            continue
+        if item.get("@type") == "type.googleapis.com/google.rpc.BadRequest":
+            violations = item.get("fieldViolations")
+            if type(violations) is not list or len(violations) > 16:
+                continue
+            for violation in violations:
+                if type(violation) is dict:
+                    path = normalized_provider_field_path(violation.get("field"))
+                    if path is not None:
+                        paths.add(path)
+        elif item.get("@type") == "type.googleapis.com/google.rpc.ErrorInfo":
+            reason = item.get("reason")
+            if type(reason) is str and reason in SAFE_PROVIDER_ERROR_REASONS:
+                reasons.add(reason)
+    return (tuple(sorted(paths)) if 1 <= len(paths) <= 8 else None,
+            next(iter(reasons)) if len(reasons) == 1 else None)
 
 
 def _boundary(operation: str, stage: str, *, exc: Exception | None = None,
@@ -73,8 +110,9 @@ def _boundary(operation: str, stage: str, *, exc: Exception | None = None,
     local = stage in ("REQUEST_VALIDATION", "CLIENT_INITIALIZATION")
     received = "YES" if confirmed or response is not None else ("NO" if local else "UNKNOWN")
     delivery = "CONFIRMED_RESPONSE" if confirmed else ("NOT_DISPATCHED" if local else "UNKNOWN")
+    paths, reason = _field_diagnostics(exc)
     return ProviderBoundaryEvidence(operation, stage, status, google_status, classification,
-                                    model, received, delivery)
+                                    model, received, delivery, paths, reason)
 
 
 def create_google_generation_client(
@@ -182,7 +220,7 @@ class GoogleGenerationAdapter:
         self._gemini35 = capability.model == GEMINI35_MODEL
         if self._gemini35:
             if (capability.profile_id != GEMINI35_PROFILE
-                    or profile_version not in (GEMINI35_PROFILE_VERSION, GEMINI35_STRUCTURED_PROFILE_VERSION)
+                    or profile_version not in (GEMINI35_PROFILE_VERSION, GEMINI35_STRUCTURED_PROFILE_VERSION, GEMINI35_WIRE_PROFILE_VERSION)
                     or capability.schema_id != "spec015-rca-result-v1"
                     or capability.schema_version != "1"):
                 raise ValueError("exact Gemini 3.5 profile/version/schema required")
@@ -196,6 +234,7 @@ class GoogleGenerationAdapter:
             raise ValueError("Gemini 3.5 profile cannot select a legacy model")
         self.capability = capability
         self._structured_v1 = self._gemini35 and profile_version == GEMINI35_STRUCTURED_PROFILE_VERSION
+        self._wire_v1 = self._gemini35 and profile_version == GEMINI35_WIRE_PROFILE_VERSION
         self._client = client
         self._timeout_seconds: int | None = None
         self.token_preflight_calls = 0
@@ -289,6 +328,9 @@ class GoogleGenerationAdapter:
             if self._structured_v1:
                 from .schema import result_json_schema_v1
                 config["response_json_schema"] = result_json_schema_v1()
+            elif self._wire_v1:
+                from .schema import demo_wire_json_schema_v1
+                config["response_json_schema"] = demo_wire_json_schema_v1()
         else:
             config["candidate_count"] = 1
         self.generation_calls += 1

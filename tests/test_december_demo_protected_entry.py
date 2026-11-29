@@ -207,7 +207,7 @@ def test_real_port_branch_with_only_mock_transports_and_persistence(admitted,mon
         module=original(name,data,path)
         if name!='offline_ports':return module
         staged,validation,active=module.load_target_facts()  # existing RO metadata only
-        work=c.DECEMBER_EXTERNAL_ROOT/'runs'/('protected-'+admitted['scope']['run_id'])
+        work=c.december_external_root(admitted['scope']['run_id'])/'runs'/('protected-'+admitted['scope']['run_id'])
         class Store(module.OfflineCFixture):
             def read_activation(self):
                 return self.result(ActivationAuthorityRecord(1,ActivationOperationKey(active['operation_id']),

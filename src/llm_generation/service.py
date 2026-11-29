@@ -236,7 +236,7 @@ def render_prompt(source: GenerationInput, config: GenerationConfig) -> str:
         "knowledge": source.knowledge_projection,
         **({"grounding_reference_catalog": _grounding_reference_catalog(source)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
-           and source.pin.profile.version == "2" else {}),
+           and source.pin.profile.version in ("2", "3") else {}),
     }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     if len(prompt.encode("utf-8")) > min(config.bounds.maximum_request_bytes, config.bounds.maximum_input_bytes):
         raise ValueError("rendered prompt exceeds request/input bound")

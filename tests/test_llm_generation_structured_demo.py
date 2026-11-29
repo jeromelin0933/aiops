@@ -52,11 +52,15 @@ def test_schema_complete_native_shape(case):
         assert child['additionalProperties'] is False
 
 
-def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_path):
+@pytest.mark.parametrize('profile_version', ['2', '3'])
+def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_path, profile_version):
     from google import genai
     from google.genai import types
     config = load_generation_config(EXTERNAL/'generation-demo.json')
     assert config.pin.profile.version == '2'
+    if profile_version == '3':
+        from test_llm_generation_wire_v3 import v3_config
+        config = v3_config()
     source = replace(case.content.input, pin=config.pin)
     case.config = config
     case.content = replace(case.content, input=source,
@@ -79,7 +83,9 @@ def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_p
             return httpx.Response(200, json={'totalTokens': 1024})
         assert request.url.path == '/v1beta/models/gemini-3.5-flash-lite:generateContent'
         wire = body['generationConfig']
-        assert wire['responseJsonSchema'] == result_json_schema_v1()
+        from llm_generation.schema import demo_wire_json_schema_v1
+        assert wire['responseJsonSchema'] == (demo_wire_json_schema_v1()
+            if profile_version == '3' else result_json_schema_v1())
         assert wire['responseMimeType'] == 'application/json'
         assert 'responseSchema' not in wire
         prompt = json.loads(body['contents'][0]['parts'][0]['text'])
@@ -100,7 +106,7 @@ def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_p
     try:
         cap=ProviderCapability(config.pin.provider,config.pin.model,config.pin.profile.identity,
             config.pin.result_schema.identity,config.pin.result_schema.version,True)
-        service.provider=google.GoogleGenerationAdapter(cap,profile_version='2',client=sdk)
+        service.provider=google.GoogleGenerationAdapter(cap,profile_version=profile_version,client=sdk)
         receipt=service.execute(case.content.input,config,grant,resources)
         assert receipt.result is not None and receipt.failure is None
         assert receipt.result.content.invocation_metadata.total_tokens == 1288

@@ -1880,10 +1880,22 @@ DEMO_QUERY_BOUNDS = "DEMO_QUERY_FIXED_TOKEN_BOUND_V1"
 DEMO_QUERY_COST = "DEMO_QUERY_FREE_TIER_OPERATION_HOLD_V1"
 DECEMBER_EXECUTION_SCOPE = "demo-december-protected-execution-v1@1"
 DECEMBER_EXTERNAL_ROOT = Path(r"C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh")
+DECEMBER_TARGET05_EXTERNAL_ROOT = Path(r"C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh-target05")
+DECEMBER_TARGET05_EXTERNAL_VERSIONS = {
+    "demo.py": "3", "generation-demo.json": "3", "offline_ports.py": "2",
+    "test_offline_integration.py": "2", "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml": "1",
+}
+DECEMBER_TARGET05_KNOWLEDGE_SHA256 = "07d4b1532feef8e02ac9d9a6acfd2f80dec9d7cb9f4f0a3b5d1abfcf39d3266b"
 DECEMBER_EXTERNAL_NAMES = frozenset({"demo.py", "offline_ports.py", "test_offline_integration.py",
     "generation-demo.json", "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml"})
 DECEMBER_OPERATION_SCOPES = tuple(sorted(("INCIDENT_EVIDENCE_FIXTURE", "C_RETRIEVAL_SNAPSHOT",
     "D_COUNT_GENERATE_VALIDATE", "A_E_DEMO_PUBLICATION", "CHROMA_OPERATIONAL_PERSISTENCE")))
+
+
+def december_external_root(run_id: str) -> Path:
+    """Two fixed roots only; selection is not admission or caller path authority."""
+    return (DECEMBER_TARGET05_EXTERNAL_ROOT if run_id == DECEMBER_DEBUG_TARGETS[1]
+            else DECEMBER_EXTERNAL_ROOT)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1960,7 +1972,7 @@ class DecemberDemoExecutionScope:
                 or self.accepted_by != record.spec_lead_identity
                 or self.generation_model != "gemini-3.5-flash-lite"
                 or self.generation_profile != "demo-google-gemini35-flash-lite-generation-profile-v1"
-                or self.generation_profile_version not in ("1", "2") or self.generation_api != "v1beta"
+                or self.generation_profile_version not in ("1", "2", "3") or self.generation_api != "v1beta"
                 or self.operation_scopes != DECEMBER_OPERATION_SCOPES
                 or self.physical_call_allocation != (1, 1, 1)
                 or any(type(v) is not int for v in self.physical_call_allocation)
@@ -1991,15 +2003,26 @@ class DecemberDemoExecutionScope:
             budget.matches_record(record)
             if (self.run_id != record.campaign_id or self.grant_reference != record.pm_approval_reference
                     or self.issuer_identity != budget.delegated_issuer
-                    or self.generation_profile_version != "2"
+                    or self.generation_profile_version not in ("2", "3")
                     or self.physical_call_allocation != (1, 1, 1)):
                 raise DiagnosticDenied("December delegated target grant binding mismatch")
-        expected = {str(DECEMBER_EXTERNAL_ROOT / name) for name in DECEMBER_EXTERNAL_NAMES}
+        expected = {str(december_external_root(self.run_id) / name) for name in DECEMBER_EXTERNAL_NAMES}
         if (len(self.external_files) != len(expected)
                 or {v.path for v in self.external_files} != expected
-                or any(type(v) is not ExternalDemoCommitment or v.version not in ("1", "2")
+                or any(type(v) is not ExternalDemoCommitment
+                       or v.version not in (("3",) if self.generation_profile_version == "3"
+                           and Path(v.path).name in ("demo.py", "generation-demo.json") else ("1", "2"))
                        or not re.fullmatch(r"[0-9a-f]{64}", v.sha256) for v in self.external_files)):
             raise DiagnosticDenied("December external source/config acceptance mismatch")
+        # @3 is the separately accepted Target05 wire adjustment, never a
+        # silent change to historical Targets or other external source files.
+        if self.generation_profile_version == "3":
+            if (budget is None or self.run_id != DECEMBER_DEBUG_TARGETS[1]
+                    or any(v.version != DECEMBER_TARGET05_EXTERNAL_VERSIONS[Path(v.path).name]
+                           or (Path(v.path).name == "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml"
+                               and v.sha256 != DECEMBER_TARGET05_KNOWLEDGE_SHA256)
+                           for v in self.external_files)):
+                raise DiagnosticDenied("December @3 requires exact Target05/config acceptance")
 
 
 _DEMO_QUERY_SAFETY_SCHEMA = dict(_DEMO_COUNTING_SAFETY_SCHEMA,

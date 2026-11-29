@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import fields
+from copy import deepcopy
 import json
 import re
 from typing import Any
@@ -19,6 +20,29 @@ from .contracts import (
 
 class StructuredOutputError(ValueError):
     """Malformed, unknown, unsafe or incompatible result structure."""
+
+
+DEMO_WIRE_SCHEMA_IDENTITY = "demo-spec015-rca-wire-schema-v1"
+DEMO_WIRE_SCHEMA_VERSION = "1"
+
+
+def demo_wire_json_schema_v1() -> dict[str, Any]:
+    """Profile @3 only: local v1 remains complete; remove three wire bounds."""
+    schema = deepcopy(result_json_schema_v1())
+
+    def visit(value):
+        if isinstance(value, dict):
+            for key in tuple(value):
+                if key in {"minItems", "maxItems", "minimum"}:
+                    del value[key]
+                else:
+                    visit(value[key])
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+
+    visit(schema)
+    return schema
 
 
 def result_json_schema_v1() -> dict[str, Any]:

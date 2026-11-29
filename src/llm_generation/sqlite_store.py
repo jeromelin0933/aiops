@@ -56,6 +56,9 @@ def encode(value: object) -> object:
             if not (isinstance(value, GenerationFailure)
                     and field.name in ("parser_evidence", "boundary_evidence")
                     and getattr(value, field.name) is None)
+            and not (isinstance(value, ProviderBoundaryEvidence)
+                     and field.name in ("field_violations", "error_reason")
+                     and getattr(value, field.name) is None)
         }}
     if isinstance(value, tuple):
         return {"tuple": [encode(item) for item in value]}
@@ -77,6 +80,8 @@ def decode(value: object) -> object:
                 raw = {**raw, "parser_evidence": None}  # unchanged historical payload/digest
             if cls is GenerationFailure and isinstance(raw, dict) and "boundary_evidence" not in raw:
                 raw = {**raw, "boundary_evidence": None}
+            if cls is ProviderBoundaryEvidence and isinstance(raw, dict):
+                raw = {"field_violations": None, "error_reason": None, **raw}
             if not isinstance(raw, dict) or set(raw) != {field.name for field in fields(cls)}:
                 raise ValueError("durable field set invalid")
             return cls(**{key: decode(item) for key, item in raw.items()})

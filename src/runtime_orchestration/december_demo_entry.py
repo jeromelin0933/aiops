@@ -87,8 +87,12 @@ class AdmittedDecemberExecution:
         return self.scope.mode == "OFFLINE_FIXTURE"
 
     @property
+    def external_root(self):
+        return controls.december_external_root(self.scope.run_id)
+
+    @property
     def workspace(self):
-        path = controls.DECEMBER_EXTERNAL_ROOT / "runs" / ("protected-" + self.scope.run_id)
+        path = self.external_root / "runs" / ("protected-" + self.scope.run_id)
         for part in (path.parent, path):
             if part.exists() and (part.is_symlink() or getattr(part.lstat(), "st_file_attributes", 0) & 0x400):
                 raise controls.DiagnosticDenied("Demo workspace reparse path denied")
@@ -124,7 +128,7 @@ class AdmittedDecemberExecution:
 
     def generation_config(self):
         from llm_generation.config import load_generation_config
-        config = load_generation_config(controls.DECEMBER_EXTERNAL_ROOT / "generation-demo.json")
+        config = load_generation_config(self.external_root / "generation-demo.json")
         p, b = config.pin, config.bounds
         if ((p.provider, p.model, p.profile.identity, p.profile.version) !=
                 ("google", self.scope.generation_model, self.scope.generation_profile,
@@ -139,7 +143,7 @@ class AdmittedDecemberExecution:
 
     def knowledge_config(self):
         from knowledge_index.config import load_knowledge_config
-        config = load_knowledge_config(controls.DECEMBER_EXTERNAL_ROOT / "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml")
+        config = load_knowledge_config(self.external_root / "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml")
         cap, r, p = config.capability, config.retrieval_profile, config.applicability_policy
         required = {"component_service_scope", "dependency_role_scope", "operational_domain", "problem_failure_class"}
         if ((cap.provider, cap.model, cap.embedding_dimension, cap.embedding_profile_identity) !=
@@ -204,9 +208,9 @@ def execute_from_host():
         previous = {n: sys.modules.get(n) for n in ("offline_ports", "december_accepted_demo")}
         try:
             _compile_accepted("offline_ports", snapshots["offline_ports.py"],
-                              str(controls.DECEMBER_EXTERNAL_ROOT / "offline_ports.py"))
+                              str(context.external_root / "offline_ports.py"))
             module = _compile_accepted("december_accepted_demo", snapshots["demo.py"],
-                                       str(controls.DECEMBER_EXTERNAL_ROOT / "demo.py"))
+                                       str(context.external_root / "demo.py"))
             return module.run_protected(context)
         finally:
             for name, old in previous.items():

@@ -1804,3 +1804,38 @@ Baseline Commitment 及 `[1,1,1]` Allocation 綁定。此資料與原 Reservatio
 既有 Anchor 不可更換其 Grant／Source；另一個 Target 保留自己的精確綁定。
 不得新增 Schema、第二套 Ledger 或改寫歷史 Row；缺少綁定的既存 Anchor
 必須 Fail Closed，不得自動補資料或 Repair。
+
+
+# Target05 fixed external source isolation — F1/F3 corrective amendment (2026-11-29)
+
+Authority: SPEC Lead Target05 F1–F3 Consolidated Minimal Corrective Implementation,
+under PM Decision — Target05 Wire Schema Compatibility. This is an offline
+implementation amendment, not Human Acceptance, activation or a Provider release.
+
+The existing December protected execution selects exactly one native external
+root from the validated Run identity. Target05 `dec17-rca-demo-20261128-05` uses
+`C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh-target05`.
+Historical Targets, including Target04, retain
+`C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh`.
+The Target05 source/config, host loaders, accepted imports, held file handles,
+SHA checks, final revalidation and fresh Run workspace MUST use that same fixed
+root; no caller path, environment override, wildcard, traversal, reparse point
+or fallback to the historical root is admitted. Its Run workspace is
+`runs\protected-dec17-rca-demo-20261128-05` below its fixed root, created only by
+the admitted Human execution. Preparation must not pre-create that workspace.
+
+Target05 profile @3 requires these exact file versions: demo.py=3,
+generation-demo.json=3, offline_ports.py=2, test_offline_integration.py=2,
+knowledge-demo.CANDIDATE.NOT_APPROVED.yaml=1. The unchanged Knowledge config SHA
+is `07d4b1532feef8e02ac9d9a6acfd2f80dec9d7cb9f4f0a3b5d1abfcf39d3266b`.
+All five byte commitments still require genuine external Human Acceptance and
+runtime verification; a calculated hash is not acceptance. Historical scope
+semantics and file commitments are not rewritten.
+
+This isolates external executable/config bytes and Demo Run output only. It
+does not relocate or copy the Diagnostic Ledger, Protected Authority, Active
+Knowledge SQLite/Chroma, or historical Runs. Existing Source/Host/ACL guards,
+file identity/read locks, current budget/UNKNOWN/duplicate admission and Domain
+Authority remain mandatory. No new ledger, publisher or path-selection service
+is introduced. Actual destination ACL/file readiness remains a Human activation
+and Native Admission fact, not a candidate-preparation PASS.

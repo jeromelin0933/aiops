@@ -166,6 +166,7 @@ def test_parser_digest_and_legacy_compatibility(bounded):
 
 def scope_for(f, record):
     from datetime import datetime, timedelta, timezone
+    from hashlib import sha256
     now=datetime.now(timezone.utc)
     return c.DecemberDemoExecutionScope(c.DECEMBER_EXECUTION_SCOPE,
         'APPROVE_DECEMBER_DEMO_EXECUTION','OFFLINE_FIXTURE',record.pm_approval_reference,
@@ -176,7 +177,9 @@ def scope_for(f, record):
         record.campaign_id,'gemini-3.5-flash-lite',
         'demo-google-gemini35-flash-lite-generation-profile-v1','2','v1beta',
         (1,1,1),c.DECEMBER_OPERATION_SCOPES,tuple(
-            c.ExternalDemoCommitment(str(c.DECEMBER_EXTERNAL_ROOT/name),'2','a'*64)
+            c.ExternalDemoCommitment(str(c.december_external_root(record.campaign_id)/name),
+                '1' if name=='knowledge-demo.CANDIDATE.NOT_APPROVED.yaml' else '2',
+                sha256((c.DECEMBER_EXTERNAL_ROOT/name).read_bytes()).hexdigest())
             for name in sorted(c.DECEMBER_EXTERNAL_NAMES)))
 
 
@@ -215,7 +218,8 @@ def test_duplicate_anchor_corruption_not_deducted_twice(bounded):
             c._check_december_debug_budget(db,r,pending=False)
 
 
-def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_path):
+@pytest.mark.parametrize('target_index',[0,1])
+def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_path,target_index):
     """New budget scope through existing C/D/A/E with synthetic ports only."""
     from copy import deepcopy
     from hashlib import sha256
@@ -230,7 +234,16 @@ def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_
     for name in c.DECEMBER_EXTERNAL_NAMES:
         (fixture_root/name).write_bytes((c.DECEMBER_EXTERNAL_ROOT/name).read_bytes())
     monkeypatch.setattr(c,'DECEMBER_EXTERNAL_ROOT',fixture_root)
-    f=bounded;r=target(f,grant_reference='UNIT-DELEGATED-TARGET04-NOT-REAL-AUTHORITY')
+    f=bounded
+    if target_index:
+        seed_anchor(f,target(f))
+        from test_knowledge_december_wire_v3 import candidate_bytes
+        target05_root=tmp_path/'accepted-target05-fixture'
+        target05_root.mkdir();(target05_root/'runs').mkdir()
+        for name in c.DECEMBER_EXTERNAL_NAMES:
+            (target05_root/name).write_bytes(candidate_bytes(name))
+        monkeypatch.setattr(c,'DECEMBER_TARGET05_EXTERNAL_ROOT',target05_root)
+    r=target(f,target_index,grant_reference='UNIT-DELEGATED-TARGET-NOT-REAL-AUTHORITY')
     f['target']=r
     monkeypatch.setattr(helper,'facts',lambda **kw:facts(pm_approval_reference=r.pm_approval_reference,**kw))
     request,legacy,credentials,calls=stage2(f,monkeypatch)
@@ -238,7 +251,11 @@ def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_
     value['e4_reference']=legacy['e4_reference']
     value['free_tier_evidence']['data_use_permission']['pm_approval_reference']=r.pm_approval_reference
     scope=json.loads(json.dumps(asdict(scope_for(f,r))))
+    if target_index:
+        scope['generation_profile_version']='3'
     for item in scope['external_files']:
+        if target_index:
+            item['version']=c.DECEMBER_TARGET05_EXTERNAL_VERSIONS[Path(item['path']).name]
         item['sha256']=sha256(Path(item['path']).read_bytes()).hexdigest()
     value['december_demo_execution']=scope
     def load_safety():
@@ -260,7 +277,7 @@ def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_
     test_real_port_branch_with_only_mock_transports_and_persistence(f,monkeypatch)
     with sqlite3.connect(str(f['path'])) as db:
         state=c._check_december_debug_budget(db,r,pending=False)
-    assert state['conservative_occupancy']==11
+    assert state['conservative_occupancy']==(14 if target_index else 11)
     assert len(calls)==1 and f['calls']==[]
 
 

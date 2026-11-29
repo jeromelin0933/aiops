@@ -71,6 +71,8 @@ class GenerationConfig:
     configuration_commitment: str
     causal_rule_policy_id: str | None = None
     causal_rule_policy_version: str | None = None
+    provider_wire_schema: VersionedIdentity | None = None
+    provider_wire_schema_commitment: str | None = None
 
     def __post_init__(self) -> None:
         if self.version not in {"1.0", "2.0"} or not isinstance(self.pin, GenerationPin) or not isinstance(self.bounds, InvocationBounds) or self.hidden_retries_disabled is not True:
@@ -92,6 +94,26 @@ class GenerationConfig:
         identity_parts = (self.version, self.pin.provider, self.pin.model, self.pin.profile, self.pin.prompt, self.pin.result_schema, self.pin.configuration.version, self.bounds, self.hidden_retries_disabled, self.prompt_template, self.result_schema_commitment)
         if self.version == "2.0":
             identity_parts += (self.causal_rule_policy_id, self.causal_rule_policy_version)
+        demo_v3 = (self.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
+                   and self.pin.profile.version == "3")
+        if demo_v3:
+            from hashlib import sha256
+            from .schema import (DEMO_WIRE_SCHEMA_IDENTITY, DEMO_WIRE_SCHEMA_VERSION,
+                                 demo_wire_json_schema_v1, result_json_schema_v1)
+            def digest(schema):
+                return sha256(json.dumps(schema, sort_keys=True, ensure_ascii=False,
+                    separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+            if (self.version != "1.0" or self.pin.provider != "google"
+                    or self.pin.model != "gemini-3.5-flash-lite"
+                    or self.pin.configuration.version != "3"
+                    or self.pin.result_schema != VersionedIdentity("spec015-rca-result-v1", "1")
+                    or self.provider_wire_schema != VersionedIdentity(DEMO_WIRE_SCHEMA_IDENTITY, DEMO_WIRE_SCHEMA_VERSION)
+                    or self.result_schema_commitment != digest(result_json_schema_v1())
+                    or self.provider_wire_schema_commitment != digest(demo_wire_json_schema_v1())):
+                raise GenerationConfigError("Demo @3 local/wire schema binding mismatch")
+            identity_parts += (self.provider_wire_schema, self.provider_wire_schema_commitment)
+        elif self.provider_wire_schema is not None or self.provider_wire_schema_commitment is not None:
+            raise GenerationConfigError("legacy configuration cannot claim Demo @3 wire behavior")
         expected = semantic_commitment(identity_parts)
         if self.configuration_commitment != expected or self.pin.configuration.identity != "cfg_" + expected:
             raise GenerationConfigError("configuration identity does not commit behavior")
@@ -103,6 +125,8 @@ def parse_generation_config(raw: object) -> GenerationConfig:
     names = {"version", "provider", "model", "profile", "prompt", "result_schema", "configuration", "bounds", "hidden_retries_disabled", "prompt_template", "result_schema_commitment", "configuration_commitment"}
     if raw.get("version") == "2.0":
         names |= {"causal_rule_policy_id", "causal_rule_policy_version"}
+    if raw.get("profile") == {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "3"}:
+        names |= {"provider_wire_schema", "provider_wire_schema_commitment"}
     root = _keys(raw, names, "generation config")
     try:
         def versioned(name: str) -> VersionedIdentity:
@@ -111,7 +135,9 @@ def parse_generation_config(raw: object) -> GenerationConfig:
         pin = GenerationPin(root["provider"], root["model"], versioned("profile"), versioned("prompt"), versioned("result_schema"), versioned("configuration"))
         from dataclasses import fields
         bounds = InvocationBounds(**_keys(root["bounds"], {item.name for item in fields(InvocationBounds)}, "bounds"))
-        return GenerationConfig(root["version"], pin, bounds, root["hidden_retries_disabled"], root["prompt_template"], root["result_schema_commitment"], root["configuration_commitment"], root.get("causal_rule_policy_id"), root.get("causal_rule_policy_version"))
+        return GenerationConfig(root["version"], pin, bounds, root["hidden_retries_disabled"], root["prompt_template"], root["result_schema_commitment"], root["configuration_commitment"], root.get("causal_rule_policy_id"), root.get("causal_rule_policy_version"),
+            versioned("provider_wire_schema") if "provider_wire_schema" in root else None,
+            root.get("provider_wire_schema_commitment"))
     except (TypeError, ValueError) as exc:
         raise GenerationConfigError("generation config is invalid, secret-shaped or Ground-Truth-shaped") from exc
 

@@ -344,6 +344,53 @@ class ParserFailureEvidence:
             raise TypeError("validated invocation metadata required")
 
 
+SAFE_PROVIDER_FIELD_PATHS = frozenset({
+    "generation_config.response_json_schema", "generation_config.response_schema",
+    "generation_config.response_mime_type", "generation_config.max_output_tokens",
+    "generation_config.thinking_config", "generation_config.thinking_config.thinking_level",
+    "tools", "model", "contents",
+})
+SAFE_PROVIDER_ERROR_REASONS = frozenset({
+    "INVALID_ARGUMENT", "INVALID_JSON_SCHEMA", "SCHEMA_TOO_COMPLEX",
+    "UNSUPPORTED_SCHEMA", "INVALID_GENERATION_CONFIG", "MODEL_NOT_FOUND", "API_KEY_INVALID",
+})
+_PROVIDER_SCHEMA_PATH_WORDS = frozenset({
+    "properties", "items", "anyOf", "type", "enum", "required", "additionalProperties",
+    "minItems", "maxItems", "minimum", "schema_identity", "schema_version", "contract_version",
+    "summary", "summary_claim_ids", "severity_assessment", "severity_claim_ids",
+    "diagnostic_conclusion", "hypotheses", "remediation", "prevention", "limitations",
+    "evidence_completeness", "knowledge_gap", "evidence_references", "knowledge_references", "claims",
+}) | frozenset(name for cls in (EvidenceReference, KnowledgeReference, Claim, Hypothesis, Guidance)
+              for name in cls.__dataclass_fields__)
+
+
+def normalized_provider_field_path(value: object) -> str | None:
+    """Only bounded paths composed of public config/schema vocabulary survive."""
+    if type(value) is not str or len(value) > 256 or not re.fullmatch(r"[A-Za-z0-9_.\[\]]+", value):
+        return None
+    value = re.sub(r"\[([A-Za-z0-9_]+)\]", r".\1", value)
+    aliases = {"generationConfig": "generation_config", "responseJsonSchema": "response_json_schema",
+        "responseSchema": "response_schema", "responseMimeType": "response_mime_type",
+        "maxOutputTokens": "max_output_tokens", "thinkingConfig": "thinking_config",
+        "thinkingLevel": "thinking_level", "max_items": "maxItems", "min_items": "minItems",
+        "any_of": "anyOf", "additional_properties": "additionalProperties"}
+    parts = [aliases.get(p, p) for p in value.split(".")]
+    if not 1 <= len(parts) <= 24 or any(not p for p in parts):
+        return None
+    value = ".".join(parts)
+    if len(value) > 256:
+        return None
+    if value in SAFE_PROVIDER_FIELD_PATHS:
+        return value
+    if len(parts) < 3 or ".".join(parts[:2]) not in {
+            "generation_config.response_json_schema", "generation_config.response_schema"}:
+        return None
+    if any(p not in _PROVIDER_SCHEMA_PATH_WORDS and not (p.isascii() and p.isdigit()
+            and str(int(p)) == p and int(p) <= 63) for p in parts[2:]):
+        return None
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderBoundaryEvidence:
     """Closed scalar observations, never an exception/message/body container."""
@@ -355,8 +402,17 @@ class ProviderBoundaryEvidence:
     response_model_identity: str
     response_received: str
     http_delivery: str
+    field_violations: tuple[str, ...] | None = None
+    error_reason: str | None = None
 
     def __post_init__(self) -> None:
+        if self.field_violations is not None and (
+                type(self.field_violations) is not tuple or not 1 <= len(self.field_violations) <= 8
+                or len(set(self.field_violations)) != len(self.field_violations)
+                or any(type(v) is not str or normalized_provider_field_path(v) != v for v in self.field_violations)):
+            raise ValueError("closed provider field paths required")
+        if self.error_reason is not None and self.error_reason not in SAFE_PROVIDER_ERROR_REASONS:
+            raise ValueError("closed provider error reason required")
         if self.operation not in {"COUNT_TOKENS", "GENERATE_CONTENT"}:
             raise ValueError("closed provider operation required")
         if self.stage not in {"REQUEST_VALIDATION", "CLIENT_INITIALIZATION", "SDK_CALL", "RESPONSE_VALIDATION"}:

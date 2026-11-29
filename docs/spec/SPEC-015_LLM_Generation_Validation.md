@@ -1202,3 +1202,68 @@ disposition, same-Try eligibility, ledger DDL, reservation, final guards, schema
 grounding and provider allocation remain unchanged. No historical failure is
 rewritten, and new diagnostics do not retroactively establish Target03's cause.
 This amendment authorizes neither a Live call nor a new Target's protected grant.
+
+## Target05: Provider Wire Compatibility Profile @3 (2026-11-29)
+
+Authority: [PRD-004] PM Decision — Target05 Wire Schema Compatibility, APPROVED;
+SPEC Lead Target05 implementation authorization. Target04 HTTP 400 INVALID_ARGUMENT
+is confirmed; its exact root cause remains UNDETERMINED. Schema complexity is an
+evidence-supported hypothesis. This adjustment is not proof of Provider acceptance
+or proof that Target04's failure has been fixed.
+
+`demo-google-gemini35-flash-lite-generation-profile-v1@3` is Target05-only under
+the existing delegated debugging scope. Model `gemini-3.5-flash-lite`, SDK 2.25.0,
+API v1beta, Thinking MINIMAL, JSON MIME, 4096 maximum output tokens, 30 seconds,
+one attempt per allocated operation and no retry/fallback remain unchanged.
+Historical profiles @1/@2 and their wire behavior remain available unchanged.
+
+The local Result Contract remains `spec015-rca-result-v1@1`. The existing
+`result_schema_commitment` continues to identify the COMPLETE local v1 structural
+schema (4929 canonical UTF-8 bytes; SHA-256
+`313b5eaee377a9fce682e214539641439b10f55432ba5bb3fb8b5b211754d3d7`).
+The distinct Provider Wire Schema `demo-spec015-rca-wire-schema-v1@1` removes ONLY
+minItems, maxItems and minimum from a deep copy of that schema. All required
+fields, types, enums, closed objects, anyOf, references and RCA structure remain.
+It has 4377 canonical UTF-8 bytes and SHA-256
+`c68aef9b841c7acf9f0b164f4c53ee05716705840299420d1badf7f2d738a3ba`.
+Only this wire schema is supplied through response_json_schema for @3; it is not
+also supplied through response_schema.
+
+An @3 configuration MUST contain `provider_wire_schema` (identity/version) and
+`provider_wire_schema_commitment`. Both participate in the native configuration
+commitment in addition to the unchanged local Result Schema commitment. Their
+values must match the native @3 schema, provider, model and local contract.
+Legacy configurations omit these fields and retain their original digest rules.
+Prompt identity/version and its bounded grounding reference catalog are retained
+from @2. New profile/config and external bytes require genuine Human Acceptance,
+new Source binding and Target05 grant/publication; no prior acceptance transfers.
+An SDK request-body commitment, if recorded offline, must label synthetic input
+and cannot stand in for the exact future admitted Target05 request commitment.
+
+Full local array/numeric/text/token bounds, Strict Parser, duplicate/extra/missing
+field rejection, Evidence/Knowledge authority and Grounding validation remain
+mandatory. Wire schema acceptance never establishes a Validated RCA or publication
+eligibility. Existing Diagnostic Ledger, historical UNKNOWN/holds, 20-call ceiling,
+prior occupancy 8, per-target [1,1,1] allocation and no same-Try retry are unchanged.
+
+Optional `field_violations` and `error_reason` extend ProviderBoundaryEvidence.
+Only typed SDK APIError structured google.rpc.BadRequest field paths and
+google.rpc.ErrorInfo reasons are considered. Paths are bounded and normalized
+against closed public parameter/schema vocabulary; reasons use a closed allowlist.
+Descriptions, messages, metadata, raw bodies, requests, prompts, headers and secrets
+are never persisted or parsed for diagnostics. Unknown, excessive, malformed or
+untrusted details are omitted, never fabricated. Missing optional fields retain
+the original boundary/failure encoding and semantic digest on historical readback.
+HTTP 400 classification, retry safety and same-Try eligibility do not change.
+
+### Target05 F1–F3 corrective clarification (2026-11-29)
+
+The @3 protected binding uses SPEC-014's exact Target05 fixed external root and
+five-file versions 3/3/2/2/1 (demo/config/ports/test/Knowledge config). Historical
+Target04 @2 remains in its original directory. Local Result Schema, Provider
+Wire Schema, Profile @3 and configuration commitments above are unchanged.
+Safe field-path normalization MUST recheck the 256-character limit after alias
+expansion. A path that becomes too long is omitted, rather than raising a new
+diagnostic error that masks the original Provider failure. HTTP status, Google
+status, failure classification, non-retryability and historical codec/digest
+semantics remain unchanged. No raw error text is parsed to recover a path.
