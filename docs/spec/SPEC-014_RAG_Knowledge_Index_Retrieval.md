@@ -1839,3 +1839,14 @@ file identity/read locks, current budget/UNKNOWN/duplicate admission and Domain
 Authority remain mandatory. No new ledger, publisher or path-selection service
 is introduced. Actual destination ACL/file readiness remains a Human activation
 and Native Admission fact, not a candidate-preparation PASS.
+
+
+### December Target06：限定後續 Target 的離線契約對齊（2026-11-29）
+
+依 SPEC Lead「Target06 Consolidated Minimum RCA Contract Compatibility Repair」與 PM 補充授權「可以在20次上限內可自主建立後續 Target」，Native 白名單僅新增 `dec17-rca-demo-20261129-06`；不新增 Target07，不因剩餘容量自動執行。原 Parent Decision Reference／完整 SHA-256 保持不變；補充授權須由後續真實 Human Grant／Acceptance Provenance 精確引用，不虛構補充文件 SHA 或 PM Decision ID。
+
+Target06 使用獨立固定 External Root：`C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh-target06`。五檔版本依序為 demo.py=4、generation-demo.json=4、offline_ports.py=2、test_offline_integration.py=2、knowledge-demo.CANDIDATE.NOT_APPROVED.yaml=1；Knowledge Config 位元與既有 SHA 不變。既有 Trusted Path、Host／SID、ACL、File Identity、SHA、持續持有 Handles、Final Revalidation 與 Fresh Workspace Guard 全部適用，不允許 caller path、環境路徑覆寫或歷史 Root fallback。既有 Native Entry／Loader 仍從同一 Native Root Selector 取得路徑；不搬移正式 Knowledge、Diagnostic Ledger 或 Authority。
+
+Target06 Parent Scope 必須精確綁定 Generation Profile @4、獨立 Run／Campaign／Grant、新 Human Source 與五檔 External Acceptance；不能沿用 Target04／05 已簽署 Grant。Budget 在既有 BEGIN IMMEDIATE 交易內保守配置三個 Slot，必須保留 Target04／05 Allocation Anchor、UNKNOWN／Hold／歷史 Review。prior occupancy=8、ceiling=20、allocation=[1,1,1] 不變；Target06 前瞻占用17/20不等於實際 HTTP Attempts。Duplicate、其他 Fence、異常 Source／Credential／Account 仍 Fail Closed。既有 Snapshot Read 不構成省略 C Operation 或 D Counting 的授權。
+
+本次僅完成離線支援；不簽發 Grant、不啟用正式 External Root、不預建 Run Workspace、不 Publish、不 Reservation、不 Dispatch。後續仍需 Human Checkpoint、精確補充授權 Provenance／Target Grant、Review／External Acceptance、E4／Safety Issuance、Protected Publication 與當下 Native Admission。第一份 Validated RCA 後立即停止 Provider 除錯。

@@ -15,11 +15,18 @@ from .config import GenerationConfig
 from .contracts import (
     CausalAssertion, CausalRelation, Claim, EvidenceReference, GenerationInput, Guidance, Hypothesis,
     InvocationMetadata, KnowledgeReference, ResultContent, ValidationFact, safe_text,
+    LocalContractViolation, validate_local_rule,
 )
 
 
 class StructuredOutputError(ValueError):
     """Malformed, unknown, unsafe or incompatible result structure."""
+
+    def __init__(self, message, *, rule_code=None, field_path=None):
+        if rule_code is not None or field_path is not None:
+            validate_local_rule(rule_code, field_path)
+        super().__init__(message)
+        self.rule_code, self.field_path = rule_code, field_path
 
 
 DEMO_WIRE_SCHEMA_IDENTITY = "demo-spec015-rca-wire-schema-v1"
@@ -27,7 +34,7 @@ DEMO_WIRE_SCHEMA_VERSION = "1"
 
 
 def demo_wire_json_schema_v1() -> dict[str, Any]:
-    """Profile @3 only: local v1 remains complete; remove three wire bounds."""
+    """Profiles @3/@4: local v1 remains complete; remove three wire bounds."""
     schema = deepcopy(result_json_schema_v1())
 
     def visit(value):
@@ -88,6 +95,29 @@ def result_json_schema_v1() -> dict[str, Any]:
         remediation=array(guidance), prevention=array(guidance), limitations=array(text()),
         evidence_completeness=enum(EvidenceCompleteness), knowledge_gap={"type": "boolean"},
         evidence_references=array(evidence), knowledge_references=array(knowledge), claims=array(claim)))
+
+
+def prompt_contract_rules_v1(config: GenerationConfig) -> dict[str, Any]:
+    """Compact explanation of existing DTO guards; no invented example facts/IDs."""
+    schema = result_json_schema_v1()
+    return dict(
+        local_result="spec015-rca-result-v1@1",
+        bounds=dict(hypotheses=min(config.bounds.maximum_hypotheses, schema["properties"]["hypotheses"]["maxItems"]),
+            claims=min(config.bounds.maximum_claims, schema["properties"]["claims"]["maxItems"]),
+            other_arrays=64, id_utf8_bytes=160, native_text_utf8_bytes=min(4096, config.bounds.maximum_text_bytes),
+            output_utf8_bytes=config.bounds.maximum_output_bytes),
+        rules=[
+            "Return every required field with its exact type/enum, no extra/duplicate keys. Text is nonempty, trimmed, non-secret and evaluation-context-free.",
+            "Hypotheses are nonempty, ordered with integer ranks 1..N. Every hypothesis needs nonempty supporting_evidence_ids and claim_ids; every guidance needs nonempty claim_ids.",
+            "OBSERVED_FACT: exactly one supporting evidence ID, no knowledge IDs, evidential_support MUST be null. Copy its admitted observed fact text verbatim.",
+            "ANALYTICAL_INFERENCE: nonempty supporting evidence IDs and a non-null allowed evidential_support grade. KNOWLEDGE_BACKED_GUIDANCE claims require knowledge IDs; MODEL_SUGGESTED_GUIDANCE claims must have none.",
+            "Guidance SOP_BACKED requires knowledge IDs; MODEL_SUGGESTED requires none. With Knowledge Gap, use no knowledge references or SOP-backed guidance and do not invent a cause.",
+            "Claim IDs are unique; Evidence/Knowledge reference IDs are unique in each namespace. Every ID list has no duplicates. Use stable opaque IDs matching [A-Za-z0-9][A-Za-z0-9_.:/-]{0,159} and the UTF-8 bound.",
+            "Summary/severity and all presentation claim_ids resolve to claims. Supporting/contradicting IDs resolve to evidence_references; knowledge IDs resolve to knowledge_references, not claims.",
+            "Every presentation ID list is nonempty. Summary, severity_assessment, hypothesis statement/reasoning_summary and guidance description MUST equal the covered claim texts joined in ID order by exactly '; '. Summary/severity/hypotheses use only OBSERVED_FACT or ANALYTICAL_INFERENCE claims. Hypothesis evidence sets are subsets of the covered claims' sets. Guidance claims match its SOP_BACKED or MODEL_SUGGESTED authority and their knowledge ID union equals the guidance knowledge IDs.",
+            "Use exact admitted catalog EvidenceReference fields and the input Evidence snapshot ID; Knowledge references use the input Knowledge snapshot and actual admitted provenance. No invented reference, path or commitment. SHA-256 fields are exactly 64 lowercase hex characters.",
+            "Canonical evidence paths start with / and contain neither // nor a double dot (..). All cross-field, grounding and local bounds remain mandatory even when absent from the Provider Wire Schema.",
+        ])
 
 
 def structured_failure_code(exc: StructuredOutputError) -> str:
@@ -257,4 +287,6 @@ def parse_structured_output(
     except (UnicodeError, TypeError, ValueError, KeyError, OverflowError) as exc:
         if isinstance(exc, StructuredOutputError):
             raise
-        raise StructuredOutputError("structured output is malformed, unsafe or incompatible") from exc
+        raise StructuredOutputError("structured output is malformed, unsafe or incompatible",
+            rule_code=exc.rule_code if isinstance(exc, LocalContractViolation) else None,
+            field_path=exc.field_path if isinstance(exc, LocalContractViolation) else None) from exc

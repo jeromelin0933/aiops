@@ -27,6 +27,9 @@ def _plain(value: object) -> object:
                         and getattr(value, field.name) is None)
                 and not (type(value).__name__ == "ProviderBoundaryEvidence"
                          and field.name in ("field_violations", "error_reason")
+                         and getattr(value, field.name) is None)
+                and not (type(value).__name__ == "ParserFailureEvidence"
+                         and field.name in ("rule_code", "field_path")
                          and getattr(value, field.name) is None)}
     if isinstance(value, tuple):
         return [_plain(item) for item in value]

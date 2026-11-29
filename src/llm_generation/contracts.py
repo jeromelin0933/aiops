@@ -26,11 +26,52 @@ _HASH = re.compile(r"^[0-9a-f]{64}$")
 _DANGEROUS = re.compile(r"(?i)(api[_-]?key|password|bearer\s|authorization\s*:|secret|ground[_ -]?truth|scenario[_ -]?id|expected[_ -]?(answer|root[_ -]?cause|causal[_ -]?class)|validator[_ -]?answer)")
 _OPAQUE_SECRET = re.compile(r"(?i)(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}")
 
+# Diagnostics are emitted at existing native guards, never from model text.
+LOCAL_CONTRACT_RULE_FIELDS = {
+    "IDENTIFIER_SYNTAX": frozenset({"claim_id", "reference_id", "evidence_snapshot_id", "reference_schema_version",
+        "knowledge_snapshot_id", "corpus_id", "build_id", "index_id", "document_id", "document_version", "section_id", "chunk_id",
+        "supporting_evidence_ids", "contradicting_evidence_ids", "knowledge_reference_ids", "claim_ids", "summary_claim_ids", "severity_claim_ids"}),
+    "DUPLICATE_REFERENCE_IDS": frozenset({"supporting_evidence_ids", "contradicting_evidence_ids", "knowledge_reference_ids", "claim_ids", "summary_claim_ids", "severity_claim_ids"}),
+    "REFERENCE_PATH_FORMAT": frozenset({"evidence_references[].canonical_path"}),
+    "COMMITMENT_FORMAT": frozenset({"evidence_references[].canonical_fact_commitment", "knowledge_references[].snapshot_commitment", "knowledge_references[].content_commitment", "knowledge_references[].metadata_commitment"}),
+    "OBSERVED_FACT_EVIDENCE_CARDINALITY": frozenset({"claims[].supporting_evidence_ids"}),
+    "OBSERVED_FACT_KNOWLEDGE_FORBIDDEN": frozenset({"claims[].knowledge_reference_ids"}),
+    "OBSERVED_FACT_SUPPORT_GRADE_NOT_NULL": frozenset({"claims[].evidential_support"}),
+    "INFERENCE_EVIDENCE_AND_GRADE_REQUIRED": frozenset({"claims[]"}),
+    "KNOWLEDGE_GUIDANCE_REFS_REQUIRED": frozenset({"claims[].knowledge_reference_ids", "guidance[].knowledge_reference_ids"}),
+    "MODEL_GUIDANCE_KNOWLEDGE_FORBIDDEN": frozenset({"claims[].knowledge_reference_ids", "guidance[].knowledge_reference_ids"}),
+    "HYPOTHESIS_RANK_INVALID": frozenset({"hypotheses[].rank"}),
+    "HYPOTHESIS_EVIDENCE_REQUIRED": frozenset({"hypotheses[].supporting_evidence_ids"}),
+    "PRESENTATION_CLAIMS_REQUIRED": frozenset({"hypotheses[].claim_ids", "guidance[].claim_ids"}),
+    "HYPOTHESES_REQUIRED": frozenset({"hypotheses"}),
+    "HYPOTHESIS_RANK_SEQUENCE": frozenset({"hypotheses[].rank"}),
+    "DUPLICATE_RESULT_IDS": frozenset({"evidence_references", "knowledge_references", "claims"}),
+    "REFERENCE_UNRESOLVED": frozenset({"summary_claim_ids", "severity_claim_ids", "claims[]", "hypotheses[]", "guidance[].claim_ids", "hypotheses[].claim_ids"}),
+    "SNAPSHOT_LINEAGE_MISMATCH": frozenset({"evidence_references", "knowledge_references"}),
+    "KNOWLEDGE_GAP_SOP_FORBIDDEN": frozenset({"guidance[].source"}),
+}
+
+
+def validate_local_rule(rule_code, field_path):
+    if (type(rule_code) is not str or type(field_path) is not str
+            or field_path not in LOCAL_CONTRACT_RULE_FIELDS.get(rule_code, ())):
+        raise ValueError("closed local contract diagnostic required")
+
+
+class LocalContractViolation(ValueError):
+    """Existing guard rejection with closed metadata; never serialized as an exception."""
+    def __init__(self, message, rule_code, field_path):
+        validate_local_rule(rule_code, field_path)
+        super().__init__(message)
+        self.rule_code, self.field_path = rule_code, field_path
+
 
 def safe_text(value: object, name: str, limit: int = 4096, *, identifier: bool = False) -> str:
     if not isinstance(value, str) or not value or value != value.strip() or len(value.encode("utf-8")) > limit or _DANGEROUS.search(value) or _OPAQUE_SECRET.search(value):
         raise ValueError(f"{name} must be bounded, non-secret and Ground-Truth-free")
     if identifier and not _SAFE_ID.fullmatch(value):
+        if name in LOCAL_CONTRACT_RULE_FIELDS["IDENTIFIER_SYNTAX"]:
+            raise LocalContractViolation(f"{name} must be a stable opaque identifier", "IDENTIFIER_SYNTAX", name)
         raise ValueError(f"{name} must be a stable opaque identifier")
     return value
 
@@ -46,6 +87,8 @@ def _ids(value: object, name: str) -> tuple[str, ...]:
     for item in result:
         safe_text(item, name, 160, identifier=True)
     if len(set(result)) != len(result):
+        if name in LOCAL_CONTRACT_RULE_FIELDS["DUPLICATE_REFERENCE_IDS"]:
+            raise LocalContractViolation(f"{name} must be unique", "DUPLICATE_REFERENCE_IDS", name)
         raise ValueError(f"{name} must be unique")
     return result
 
@@ -127,9 +170,9 @@ class EvidenceReference:
             safe_text(getattr(self, name), name, 160, identifier=True)
         safe_text(self.canonical_path, "canonical_path", 512)
         if not self.canonical_path.startswith("/") or "//" in self.canonical_path or ".." in self.canonical_path:
-            raise ValueError("evidence path must be canonical")
+            raise LocalContractViolation("evidence path must be canonical", "REFERENCE_PATH_FORMAT", "evidence_references[].canonical_path")
         if not isinstance(self.canonical_fact_commitment, str) or not _HASH.fullmatch(self.canonical_fact_commitment):
-            raise ValueError("invalid fact commitment")
+            raise LocalContractViolation("invalid fact commitment", "COMMITMENT_FORMAT", "evidence_references[].canonical_fact_commitment")
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,7 +195,7 @@ class KnowledgeReference:
             safe_text(getattr(self, name), name, 160, identifier=True)
         for name in ("snapshot_commitment", "content_commitment", "metadata_commitment"):
             if not isinstance(getattr(self, name), str) or not _HASH.fullmatch(getattr(self, name)):
-                raise ValueError(f"{name} must be a SHA-256 commitment")
+                raise LocalContractViolation(f"{name} must be a SHA-256 commitment", "COMMITMENT_FORMAT", "knowledge_references[]." + name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,13 +232,17 @@ class Claim:
         for name in ("supporting_evidence_ids", "contradicting_evidence_ids", "knowledge_reference_ids"):
             _ids(getattr(self, name), name)
         if self.category is ClaimCategory.OBSERVED_FACT and (len(self.supporting_evidence_ids) != 1 or self.knowledge_reference_ids or self.evidential_support is not None):
-            raise ValueError("observed fact requires exactly one evidence fact")
+            rule, path = (("OBSERVED_FACT_EVIDENCE_CARDINALITY", "supporting_evidence_ids")
+                if len(self.supporting_evidence_ids) != 1 else
+                ("OBSERVED_FACT_KNOWLEDGE_FORBIDDEN", "knowledge_reference_ids") if self.knowledge_reference_ids else
+                ("OBSERVED_FACT_SUPPORT_GRADE_NOT_NULL", "evidential_support"))
+            raise LocalContractViolation("observed fact requires exactly one evidence fact", rule, "claims[]." + path)
         if self.category is ClaimCategory.ANALYTICAL_INFERENCE and (not self.supporting_evidence_ids or not isinstance(self.evidential_support, EvidentialSupport)):
-            raise ValueError("analytical inference requires evidence and support grade")
+            raise LocalContractViolation("analytical inference requires evidence and support grade", "INFERENCE_EVIDENCE_AND_GRADE_REQUIRED", "claims[]")
         if self.category is ClaimCategory.KNOWLEDGE_BACKED_GUIDANCE and not self.knowledge_reference_ids:
-            raise ValueError("knowledge-backed guidance requires provenance")
+            raise LocalContractViolation("knowledge-backed guidance requires provenance", "KNOWLEDGE_GUIDANCE_REFS_REQUIRED", "claims[].knowledge_reference_ids")
         if self.category is ClaimCategory.MODEL_SUGGESTED_GUIDANCE and self.knowledge_reference_ids:
-            raise ValueError("model suggestion cannot fabricate knowledge provenance")
+            raise LocalContractViolation("model suggestion cannot fabricate knowledge provenance", "MODEL_GUIDANCE_KNOWLEDGE_FORBIDDEN", "claims[].knowledge_reference_ids")
         if self.causal_assertion is not None and (
             self.category is not ClaimCategory.ANALYTICAL_INFERENCE
             or not isinstance(self.causal_assertion, CausalAssertion)
@@ -235,13 +282,17 @@ class Hypothesis:
 
     def __post_init__(self) -> None:
         if type(self.rank) is not int or self.rank < 1 or not isinstance(self.evidential_support, EvidentialSupport):
+            if type(self.rank) is not int or self.rank < 1:
+                raise LocalContractViolation("hypothesis rank/support invalid", "HYPOTHESIS_RANK_INVALID", "hypotheses[].rank")
             raise ValueError("hypothesis rank/support invalid")
         for name in ("statement", "reasoning_summary"):
             safe_text(getattr(self, name), name)
         for name in ("supporting_evidence_ids", "contradicting_evidence_ids", "knowledge_reference_ids", "claim_ids"):
             _ids(getattr(self, name), name)
         if not self.supporting_evidence_ids or not self.claim_ids:
-            raise ValueError("hypothesis needs evidence and claim coverage")
+            rule, path = (("HYPOTHESIS_EVIDENCE_REQUIRED", "supporting_evidence_ids") if not self.supporting_evidence_ids
+                          else ("PRESENTATION_CLAIMS_REQUIRED", "claim_ids"))
+            raise LocalContractViolation("hypothesis needs evidence and claim coverage", rule, "hypotheses[]." + path)
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,7 +309,10 @@ class Guidance:
         _ids(self.knowledge_reference_ids, "knowledge_reference_ids")
         _ids(self.claim_ids, "claim_ids")
         if not self.claim_ids or (self.source is GuidanceSource.SOP_BACKED and not self.knowledge_reference_ids) or (self.source is GuidanceSource.MODEL_SUGGESTED and self.knowledge_reference_ids):
-            raise ValueError("guidance authority or claim coverage invalid")
+            rule, path = (("PRESENTATION_CLAIMS_REQUIRED", "claim_ids") if not self.claim_ids else
+                ("KNOWLEDGE_GUIDANCE_REFS_REQUIRED", "knowledge_reference_ids") if self.source is GuidanceSource.SOP_BACKED else
+                ("MODEL_GUIDANCE_KNOWLEDGE_FORBIDDEN", "knowledge_reference_ids"))
+            raise LocalContractViolation("guidance authority or claim coverage invalid", rule, "guidance[]." + path)
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,8 +386,12 @@ class ParserFailureEvidence:
     code: str
     response_sha256: str | None
     usage: InvocationMetadata
+    rule_code: str | None = None
+    field_path: str | None = None
 
     def __post_init__(self) -> None:
+        if self.rule_code is not None or self.field_path is not None:
+            validate_local_rule(self.rule_code, self.field_path)
         if self.code not in {"JSON_SYNTAX", "DUPLICATE_FIELDS", "OBJECT_FIELDS",
                              "UNSUPPORTED_SCALAR", "FORBIDDEN_CONTEXT", "SCHEMA_MISMATCH",
                              "BOUNDS", "CONTRACT_VALUE"}:
@@ -541,6 +599,10 @@ class ResultContent:
         ):
             raise ValueError("legacy result contract cannot carry causal semantics")
         if not self.hypotheses or tuple(h.rank for h in self.hypotheses) != tuple(range(1, len(self.hypotheses) + 1)) or not self.validation_facts:
+            if not self.hypotheses or tuple(h.rank for h in self.hypotheses) != tuple(range(1, len(self.hypotheses) + 1)):
+                raise LocalContractViolation("ranked hypotheses and validation facts required",
+                    "HYPOTHESES_REQUIRED" if not self.hypotheses else "HYPOTHESIS_RANK_SEQUENCE",
+                    "hypotheses" if not self.hypotheses else "hypotheses[].rank")
             raise ValueError("ranked hypotheses and validation facts required")
         _tuple(self.limitations, str, "limitations")
         for value in self.limitations:
@@ -548,7 +610,7 @@ class ResultContent:
         for name in ("evidence_references", "knowledge_references", "claims"):
             values = getattr(self, name)
             if len({item.reference_id if name != "claims" else item.claim_id for item in values}) != len(values):
-                raise ValueError(f"{name} identities must be unique")
+                raise LocalContractViolation(f"{name} identities must be unique", "DUPLICATE_RESULT_IDS", name)
         evidence = {item.reference_id for item in self.evidence_references}
         knowledge = {item.reference_id for item in self.knowledge_references}
         claims = {item.claim_id for item in self.claims}
@@ -578,17 +640,18 @@ class ResultContent:
                     raise ValueError("causal endpoints must resolve to local Observed Facts")
         for name in ("summary_claim_ids", "severity_claim_ids"):
             if not set(_ids(getattr(self, name), name)) <= claims:
-                raise ValueError(f"{name} must reference typed result claims")
+                raise LocalContractViolation(f"{name} must reference typed result claims", "REFERENCE_UNRESOLVED", name)
         if any(item.evidence_snapshot_id != self.input.evidence_snapshot_id for item in self.evidence_references) or any(item.knowledge_snapshot_id != self.input.knowledge_snapshot_id for item in self.knowledge_references):
-            raise ValueError("reference Snapshot lineage mismatch")
+            path = "evidence_references" if any(item.evidence_snapshot_id != self.input.evidence_snapshot_id for item in self.evidence_references) else "knowledge_references"
+            raise LocalContractViolation("reference Snapshot lineage mismatch", "SNAPSHOT_LINEAGE_MISMATCH", path)
         for item in (*self.claims, *self.hypotheses):
             if not set(item.supporting_evidence_ids + item.contradicting_evidence_ids) <= evidence or not set(item.knowledge_reference_ids) <= knowledge:
-                raise ValueError("unresolved claim or hypothesis reference")
+                raise LocalContractViolation("unresolved claim or hypothesis reference", "REFERENCE_UNRESOLVED", "claims[]" if isinstance(item, Claim) else "hypotheses[]")
         for item in (*self.hypotheses, *self.remediation, *self.prevention):
             if not set(item.claim_ids) <= claims:
-                raise ValueError("unresolved presentation claim coverage")
+                raise LocalContractViolation("unresolved presentation claim coverage", "REFERENCE_UNRESOLVED", "hypotheses[].claim_ids" if isinstance(item, Hypothesis) else "guidance[].claim_ids")
         if self.knowledge_gap and any(item.source is GuidanceSource.SOP_BACKED for item in (*self.remediation, *self.prevention)):
-            raise ValueError("knowledge gap cannot have SOP-backed guidance")
+            raise LocalContractViolation("knowledge gap cannot have SOP-backed guidance", "KNOWLEDGE_GAP_SOP_FORBIDDEN", "guidance[].source")
 
 
 @dataclass(frozen=True, slots=True)

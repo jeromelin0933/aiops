@@ -1267,3 +1267,16 @@ expansion. A path that becomes too long is omitted, rather than raising a new
 diagnostic error that masks the original Provider failure. HTTP status, Google
 status, failure classification, non-retryability and historical codec/digest
 semantics remain unchanged. No raw error text is parsed to recover a path.
+
+
+### December Target06：Prompt Clarification 與封閉 Local Parser Diagnostics（2026-11-29）
+
+新增 `demo-google-gemini35-flash-lite-generation-profile-v1@4`，精確使用 `spec016-rca-prompt-v1@3` 與 Configuration Version 4。既有 @3／Prompt @2／Config 3 與歷史 Commitments 保留。理由為 @3 Native Scope 限定 Target05，不能將新 Prompt 行為冒充已接受 Revision。Model gemini-3.5-flash-lite、v1beta、SDK 2.25.0、Thinking MINIMAL、Timeout／Output／Retry Bounds 均不變。
+
+Local Result Contract 仍為 spec015-rca-result-v1@1，SHA-256 `313b5eaee377a9fce682e214539641439b10f55432ba5bb3fb8b5b211754d3d7`；Provider Wire 仍為 demo-spec015-rca-wire-schema-v1@1，SHA-256 `c68aef9b841c7acf9f0b164f4c53ee05716705840299420d1badf7f2d738a3ba`。@4 沿用 @3 Wire，不重新加入 Bounds、不放寬任何本地驗證。
+
+Prompt @3 由既有 DTO／Strict Parser 規則產生精簡 local_contract_rules，包含非空 Hypotheses 與連續正整數 Rank、必要 Supporting／Claim IDs、Observed Fact 的唯一 Evidence／無 Knowledge／null Support Grade、Inference Support、Guidance Authority、唯一性／跨集合引用／Snapshot Lineage、Knowledge Gap 與既有陣列／數值／UTF-8 Bounds。使用既有 admitted grounding_reference_catalog，不加入假 Evidence、SOP 或 Root Cause 示例。模型輸出不得由 Host 補值、刪欄或修復；完整 Schema、Strict Parser、Grounding 與 Publication Eligibility 仍須通過。
+
+ParserFailureEvidence 可選新增 rule_code／field_path；必須兩者同時存在且符合 contracts.LOCAL_CONTRACT_RULE_FIELDS 的封閉配對。僅由可信本地 Guard 產生，不解析任意 Exception Message、不保存違規值／Raw Response／Prompt／Secret。未知例外保留既有 Generic Code。原 Failure Class、Parser Code、Retry Safety／Same-Try Eligibility 不變。缺省欄位在 Encoding／Semantic Digest 中省略；歷史反序列化補 None，原 Artifact／Digest／Replay 不變，不回寫歷史 Failure。
+
+Target05 已確認 Local Parser 拒絕，但 Exact Failing Field 不可由既有 Evidence 還原；新診斷不代表已確認 Target05 單一根因或 Target06 Provider Acceptance。

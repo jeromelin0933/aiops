@@ -52,7 +52,7 @@ def test_schema_complete_native_shape(case):
         assert child['additionalProperties'] is False
 
 
-@pytest.mark.parametrize('profile_version', ['2', '3'])
+@pytest.mark.parametrize('profile_version', ['2', '3', '4'])
 def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_path, profile_version):
     from google import genai
     from google.genai import types
@@ -61,6 +61,9 @@ def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_p
     if profile_version == '3':
         from test_llm_generation_wire_v3 import v3_config
         config = v3_config()
+    if profile_version == '4':
+        from test_llm_generation_target06_contract import v4_config
+        config = v4_config()
     source = replace(case.content.input, pin=config.pin)
     case.config = config
     case.content = replace(case.content, input=source,
@@ -85,10 +88,11 @@ def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_p
         wire = body['generationConfig']
         from llm_generation.schema import demo_wire_json_schema_v1
         assert wire['responseJsonSchema'] == (demo_wire_json_schema_v1()
-            if profile_version == '3' else result_json_schema_v1())
+            if profile_version in ('3', '4') else result_json_schema_v1())
         assert wire['responseMimeType'] == 'application/json'
         assert 'responseSchema' not in wire
         prompt = json.loads(body['contents'][0]['parts'][0]['text'])
+        assert ('local_contract_rules' in prompt) == (profile_version == '4')
         assert prompt['grounding_reference_catalog'][0]['canonical_path'] == '/event_projections/0'
         assert any(item['canonical_path'].startswith('/semantic_evidence/normalized_evidence/')
                    for item in prompt['grounding_reference_catalog'])

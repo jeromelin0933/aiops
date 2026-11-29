@@ -22,7 +22,8 @@ from .contracts import (
 )
 from .identity import semantic_commitment
 from .ports import AttemptPublicReader, EvidencePublicReader, KnowledgePublicReader
-from .schema import StructuredOutputError, _FORBIDDEN_CONTEXT, parse_structured_output, structured_failure_code
+from .schema import (StructuredOutputError, _FORBIDDEN_CONTEXT, parse_structured_output,
+                     structured_failure_code, prompt_contract_rules_v1)
 from .sqlite_store import CandidateDStore
 from .validation import (
     DegradedAuthorizationFact, GenerationValidationError,
@@ -236,7 +237,10 @@ def render_prompt(source: GenerationInput, config: GenerationConfig) -> str:
         "knowledge": source.knowledge_projection,
         **({"grounding_reference_catalog": _grounding_reference_catalog(source)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
-           and source.pin.profile.version in ("2", "3") else {}),
+           and source.pin.profile.version in ("2", "3", "4") else {}),
+        **({"local_contract_rules": prompt_contract_rules_v1(config)}
+           if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
+           and source.pin.profile.version == "4" else {}),
     }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     if len(prompt.encode("utf-8")) > min(config.bounds.maximum_request_bytes, config.bounds.maximum_input_bytes):
         raise ValueError("rendered prompt exceeds request/input bound")
@@ -636,7 +640,8 @@ class GenerationService:
                 except (TypeError, ValueError):
                     response_bytes = None  # no invented commitment for a non-wire fake object
             evidence = ParserFailureEvidence(structured_failure_code(exc),
-                sha256(response_bytes).hexdigest() if response_bytes is not None else None, metadata)
+                sha256(response_bytes).hexdigest() if response_bytes is not None else None, metadata,
+                exc.rule_code, exc.field_path)
             return self._failure(source, kind, safety, "structured result rejected", 1, 1,
                                  parser_evidence=evidence, boundary_evidence=response.boundary_evidence)
         try:

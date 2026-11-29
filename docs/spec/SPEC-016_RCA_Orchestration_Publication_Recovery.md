@@ -920,3 +920,10 @@ One PM campaign grant may explicitly allocate the finite fresh-Try suboperations
 Full cross-machine recovery certification and formal replay evaluation are not Demo readiness prerequisites. Durable commit/readback, duplicate safety and unknown-commit handling remain required. If network/provider is unavailable, display a preserved genuine result with original generation time and `RECORDED_REAL_RESULT`; this is readback, not another live execution. Never relabel Mock output or a replay as real generation.
 
 The December-only trusted entry is `runtime_orchestration.december_demo_entry.execute_from_host()`, with no caller Live flag or override paths. It requires the separately protected execution scope and exact external Human acceptance in SPEC-014 section 24.12.4 before loading accepted external bytes. It composes existing native public C/D/A/E services and SPEC-011 executor; forwarding guards add no domain storage or coordinator. Native Demo domain stores remain isolated from Formal/Production stores. The active Host Knowledge authority is reused only under its explicit controlled-window and operational-write grant. Missing or partial prior workspace is UNKNOWN/STOP, not automatic resubmission. Completed replay verifies native artifact/provenance and records original result class without new transport. Real provider/Chroma compatibility remains unproven until separately authorized Live validation.
+
+
+### December Target06 Prompt @3 與獨立 Try（2026-11-29）
+
+spec016-rca-prompt-v1@3 僅對 Target06 Demo Profile @4 增加 SPEC-015 本地契約說明；既有 Prompt @2 行為不變。Prompt Catalog 繼續只含已核准 Evidence／Knowledge Projection，Observed Fact 必須引用合法 Catalog 並由既有 Grounding 驗證，不因 NO_MATCH 而虛構 Knowledge 或 SOP-backed Guidance。
+
+沿用既有 Native Protected Entry 與 C／D／A／E Composition；新 Run 為 dec17-rca-demo-20261129-06，External Root 與 Budget 按 SPEC-014 精確綁定。不得重啟 Target05，不得預建正式 Workspace、自動 Retry／Fallback 或下一 Target。三操作路徑仍為 Query Embedding、Generation Counting、generateContent 各最多一次，任一 Failure／UNKNOWN 即 STOP 保留證據。僅 Validated Result 才可走既有 Demo-isolated Publication／Projection；不得冒充正式 Current RCA。第一份 Validated RCA 後立即停止本次 Provider 除錯。

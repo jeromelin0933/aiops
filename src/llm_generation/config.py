@@ -94,9 +94,9 @@ class GenerationConfig:
         identity_parts = (self.version, self.pin.provider, self.pin.model, self.pin.profile, self.pin.prompt, self.pin.result_schema, self.pin.configuration.version, self.bounds, self.hidden_retries_disabled, self.prompt_template, self.result_schema_commitment)
         if self.version == "2.0":
             identity_parts += (self.causal_rule_policy_id, self.causal_rule_policy_version)
-        demo_v3 = (self.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
-                   and self.pin.profile.version == "3")
-        if demo_v3:
+        demo_wire = (self.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
+                     and self.pin.profile.version in ("3", "4"))
+        if demo_wire:
             from hashlib import sha256
             from .schema import (DEMO_WIRE_SCHEMA_IDENTITY, DEMO_WIRE_SCHEMA_VERSION,
                                  demo_wire_json_schema_v1, result_json_schema_v1)
@@ -105,12 +105,13 @@ class GenerationConfig:
                     separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
             if (self.version != "1.0" or self.pin.provider != "google"
                     or self.pin.model != "gemini-3.5-flash-lite"
-                    or self.pin.configuration.version != "3"
+                    or self.pin.configuration.version != self.pin.profile.version
+                    or self.pin.profile.version == "4" and self.pin.prompt != VersionedIdentity("spec016-rca-prompt-v1", "3")
                     or self.pin.result_schema != VersionedIdentity("spec015-rca-result-v1", "1")
                     or self.provider_wire_schema != VersionedIdentity(DEMO_WIRE_SCHEMA_IDENTITY, DEMO_WIRE_SCHEMA_VERSION)
                     or self.result_schema_commitment != digest(result_json_schema_v1())
                     or self.provider_wire_schema_commitment != digest(demo_wire_json_schema_v1())):
-                raise GenerationConfigError("Demo @3 local/wire schema binding mismatch")
+                raise GenerationConfigError("Demo versioned local/wire schema binding mismatch")
             identity_parts += (self.provider_wire_schema, self.provider_wire_schema_commitment)
         elif self.provider_wire_schema is not None or self.provider_wire_schema_commitment is not None:
             raise GenerationConfigError("legacy configuration cannot claim Demo @3 wire behavior")
@@ -125,7 +126,8 @@ def parse_generation_config(raw: object) -> GenerationConfig:
     names = {"version", "provider", "model", "profile", "prompt", "result_schema", "configuration", "bounds", "hidden_retries_disabled", "prompt_template", "result_schema_commitment", "configuration_commitment"}
     if raw.get("version") == "2.0":
         names |= {"causal_rule_policy_id", "causal_rule_policy_version"}
-    if raw.get("profile") == {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "3"}:
+    if raw.get("profile") in ({"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "3"},
+                              {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "4"}):
         names |= {"provider_wire_schema", "provider_wire_schema_commitment"}
     root = _keys(raw, names, "generation config")
     try:
