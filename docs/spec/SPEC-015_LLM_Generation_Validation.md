@@ -1280,3 +1280,16 @@ Prompt @3 由既有 DTO／Strict Parser 規則產生精簡 local_contract_rules�
 ParserFailureEvidence 可選新增 rule_code／field_path；必須兩者同時存在且符合 contracts.LOCAL_CONTRACT_RULE_FIELDS 的封閉配對。僅由可信本地 Guard 產生，不解析任意 Exception Message、不保存違規值／Raw Response／Prompt／Secret。未知例外保留既有 Generic Code。原 Failure Class、Parser Code、Retry Safety／Same-Try Eligibility 不變。缺省欄位在 Encoding／Semantic Digest 中省略；歷史反序列化補 None，原 Artifact／Digest／Replay 不變，不回寫歷史 Failure。
 
 Target05 已確認 Local Parser 拒絕，但 Exact Failing Field 不可由既有 Evidence 還原；新診斷不代表已確認 Target05 單一根因或 Target06 Provider Acceptance。
+
+
+### Target07 Prompt @4 與 Safe Validation Failure Evidence（2026-11-30）
+
+新增 demo-google-gemini35-flash-lite-generation-profile-v1@5，精確綁定 spec016-rca-prompt-v1@4／Configuration Version 5。歷史Profile／Prompt／Config不覆寫。Model gemini-3.5-flash-lite、SDK2.25.0、v1beta、Thinking MINIMAL、application/json、4096 Output Tokens、30秒／一次Attempt、No Retry／Fallback不變。
+
+Local Result spec015-rca-result-v1@1 SHA仍為 `313b5eaee377a9fce682e214539641439b10f55432ba5bb3fb8b5b211754d3d7`；Provider Wire demo-spec015-rca-wire-schema-v1@1 SHA仍為 `c68aef9b841c7acf9f0b164f4c53ee05716705840299420d1badf7f2d738a3ba`。新增Prompt不改變任何Schema、DTO、Bounds、Grounding／Calibration／Classification predicate。
+
+Prompt @4在原Catalog／Projection上精簡明示既有規則：Observed Fact逐字複製canonical text，不重新排版／重排／翻譯，正確區別外層JSON escaping；指定Claim ID順序與精確「; 」串接，factual與Guidance類別不可混用；Hypothesis支持／反證各自不得超出Claims聯集；Inference支持／反證互斥且不得虛構反證；v1禁止IDENTIFIED，MOST_SUPPORTED需Inference、Top非LOW且前兩名不得同Grade，不能為通過而提高Grade，證據不足可合法INCONCLUSIVE。現有certainty子字串definitely／proven root cause／certainly／必然／已證實在否定或引用時仍會拒絕；本輪只明示，不改lexical guard。NO_MATCH保持Knowledge Gap／無虛構Knowledge／無SOP_BACKED。
+
+GenerationFailure新增可選ValidationFailureEvidence，含closed rule_code／field_path、觀測structured-response SHA、已驗證InvocationMetadata。Rule／Path只由可信本地Guard產生；未知Guard保留generic fallback，其他Failure Class不得誤標Grounding。Validation Evidence與Parser Evidence語意分離。deterministic failure保留原response.boundary_evidence，不推論HTTP Status、Model Identity或缺少Usage；不保存Raw Prompt／Response、Claim值或任意Exception Message。
+
+沿用既有Failure Store／SQLite payload，不變更DDL。validation_evidence=None時Encoding／Semantic Digest省略該欄；歷史Decode補None，不回寫舊Row。原Failure Class、Retry Safety及Same-Try Eligibility不變。新Prompt static commitment由Native canonical helper計算，與實際動態Request SHA區分；新Config Commitment與External SHA依實際位元計算，待Human新Source Acceptance後才可正式綁定。

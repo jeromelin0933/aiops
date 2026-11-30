@@ -927,3 +927,12 @@ The December-only trusted entry is `runtime_orchestration.december_demo_entry.ex
 spec016-rca-prompt-v1@3 僅對 Target06 Demo Profile @4 增加 SPEC-015 本地契約說明；既有 Prompt @2 行為不變。Prompt Catalog 繼續只含已核准 Evidence／Knowledge Projection，Observed Fact 必須引用合法 Catalog 並由既有 Grounding 驗證，不因 NO_MATCH 而虛構 Knowledge 或 SOP-backed Guidance。
 
 沿用既有 Native Protected Entry 與 C／D／A／E Composition；新 Run 為 dec17-rca-demo-20261129-06，External Root 與 Budget 按 SPEC-014 精確綁定。不得重啟 Target05，不得預建正式 Workspace、自動 Retry／Fallback 或下一 Target。三操作路徑仍為 Query Embedding、Generation Counting、generateContent 各最多一次，任一 Failure／UNKNOWN 即 STOP 保留證據。僅 Validated Result 才可走既有 Demo-isolated Publication／Projection；不得冒充正式 Current RCA。第一份 Validated RCA 後立即停止本次 Provider 除錯。
+
+
+### Target07 Consolidated Minimum RCA Compatibility（2026-11-30）
+
+使用Prompt @4／Profile @5／Config5與既有C／D／A／E、Native Protected Entry。固定NO_MATCH／Synthetic Evidence-grounded Scope，不加入Positive Knowledge或SOP Outbound。本輪不變更RCA Store、Coordinator、Publication Authority或正式Current規則。無Host Auto-repair、預填RCA、Root Cause Label或丟棄不合法Claim後假稱成功。
+
+既有Demo Report從新增validation_evidence讀取Usage／Rule／Path／Response Commitment；Parser failure仍使用parser_evidence，兩者不混稱。若未知則null，usage缺省不等於零Calls。Grounding失敗仍NON_RETRYABLE／STOP，不Publish、不自動下一Target。成功仍必須Validated Result、Projection、Durable Commit／Reopen、Public Read與隔離Demo Publication，不能冒充Formal RCA／真實S2 Capture。
+
+Human Source Checkpoint後才準備正式新Source Publisher／Grant／Acceptance／Publication。保留獨立Final Human Live Confirmation與Post-call Readonly。PowerShell產物須由解碼後文字移除重複leading BOM，再以適用UTF-8編碼一次；確認至多一個BOM，除Parser語法外須核驗Windows PowerShell實際第一行讀取／執行。不得把舊Source或未簽署Candidate當成新Live Authority。

@@ -1328,7 +1328,7 @@ class DecemberDemoFenceReview:
                 deny()
 
 
-DECEMBER_DEBUG_TARGETS = ("dec17-rca-demo-20261128-04", "dec17-rca-demo-20261128-05", "dec17-rca-demo-20261129-06")
+DECEMBER_DEBUG_TARGETS = ("dec17-rca-demo-20261128-04", "dec17-rca-demo-20261128-05", "dec17-rca-demo-20261129-06", "dec17-rca-demo-20261129-07")
 DECEMBER_DEBUG_BUDGET = "demo-december-debug-call-budget-v1@1"
 DECEMBER_DEBUG_PM_REFERENCE = "PM Decision — Bounded Autonomous RCA Debugging"
 DECEMBER_DEBUG_PM_SHA256 = "f49e0e54ab2529eae11f53b442eece65ce664c24a2733e9ecabd521348aa2576"
@@ -1889,6 +1889,10 @@ DECEMBER_TARGET05_KNOWLEDGE_SHA256 = "07d4b1532feef8e02ac9d9a6acfd2f80dec9d7cb9f
 DECEMBER_TARGET06_EXTERNAL_ROOT = Path(r"C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh-target06")
 DECEMBER_TARGET06_EXTERNAL_VERSIONS = dict(DECEMBER_TARGET05_EXTERNAL_VERSIONS,
     **{"demo.py": "4", "generation-demo.json": "4"})
+DECEMBER_TARGET07_EXTERNAL_ROOT = Path(r"C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh-target07")
+DECEMBER_TARGET07_EXTERNAL_VERSIONS = dict(DECEMBER_TARGET06_EXTERNAL_VERSIONS,
+    **{"demo.py": "5", "generation-demo.json": "5", "test_offline_integration.py": "3"})
+DECEMBER_TARGET07_PM_SHA256 = "01507cf6b336960d8ef9c6bf55785a664b5c1778baef0fc2c33476d236892269"
 DECEMBER_EXTERNAL_NAMES = frozenset({"demo.py", "offline_ports.py", "test_offline_integration.py",
     "generation-demo.json", "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml"})
 DECEMBER_OPERATION_SCOPES = tuple(sorted(("INCIDENT_EVIDENCE_FIXTURE", "C_RETRIEVAL_SNAPSHOT",
@@ -1897,6 +1901,8 @@ DECEMBER_OPERATION_SCOPES = tuple(sorted(("INCIDENT_EVIDENCE_FIXTURE", "C_RETRIE
 
 def december_external_root(run_id: str) -> Path:
     """Fixed roots only; selection is not admission or caller path authority."""
+    if run_id == DECEMBER_DEBUG_TARGETS[3]:
+        return DECEMBER_TARGET07_EXTERNAL_ROOT
     if run_id == DECEMBER_DEBUG_TARGETS[2]:
         return DECEMBER_TARGET06_EXTERNAL_ROOT
     return (DECEMBER_TARGET05_EXTERNAL_ROOT if run_id == DECEMBER_DEBUG_TARGETS[1]
@@ -1977,7 +1983,7 @@ class DecemberDemoExecutionScope:
                 or self.accepted_by != record.spec_lead_identity
                 or self.generation_model != "gemini-3.5-flash-lite"
                 or self.generation_profile != "demo-google-gemini35-flash-lite-generation-profile-v1"
-                or self.generation_profile_version not in ("1", "2", "3", "4") or self.generation_api != "v1beta"
+                or self.generation_profile_version not in ("1", "2", "3", "4", "5") or self.generation_api != "v1beta"
                 or self.operation_scopes != DECEMBER_OPERATION_SCOPES
                 or self.physical_call_allocation != (1, 1, 1)
                 or any(type(v) is not int for v in self.physical_call_allocation)
@@ -2008,15 +2014,15 @@ class DecemberDemoExecutionScope:
             budget.matches_record(record)
             if (self.run_id != record.campaign_id or self.grant_reference != record.pm_approval_reference
                     or self.issuer_identity != budget.delegated_issuer
-                    or self.generation_profile_version not in ("2", "3", "4")
+                    or self.generation_profile_version not in ("2", "3", "4", "5")
                     or self.physical_call_allocation != (1, 1, 1)):
                 raise DiagnosticDenied("December delegated target grant binding mismatch")
         expected = {str(december_external_root(self.run_id) / name) for name in DECEMBER_EXTERNAL_NAMES}
         if (len(self.external_files) != len(expected)
                 or {v.path for v in self.external_files} != expected
                 or any(type(v) is not ExternalDemoCommitment
-                       or v.version not in ((self.generation_profile_version,) if self.generation_profile_version in ("3", "4")
-                           and Path(v.path).name in ("demo.py", "generation-demo.json") else ("1", "2"))
+                       or v.version not in ((self.generation_profile_version,) if self.generation_profile_version in ("3", "4", "5")
+                           and Path(v.path).name in ("demo.py", "generation-demo.json") else (("3",) if self.generation_profile_version == "5" and Path(v.path).name == "test_offline_integration.py" else ("1", "2")))
                        or not re.fullmatch(r"[0-9a-f]{64}", v.sha256) for v in self.external_files)):
             raise DiagnosticDenied("December external source/config acceptance mismatch")
         # @3 is the separately accepted Target05 wire adjustment, never a
@@ -2035,6 +2041,15 @@ class DecemberDemoExecutionScope:
                                and v.sha256 != DECEMBER_TARGET05_KNOWLEDGE_SHA256)
                            for v in self.external_files)):
                 raise DiagnosticDenied("December @4 requires exact Target06/config acceptance")
+
+
+        if self.generation_profile_version == "5" or self.run_id == DECEMBER_DEBUG_TARGETS[3]:
+            if (budget is None or self.run_id != DECEMBER_DEBUG_TARGETS[3] or self.generation_profile_version != "5"
+                    or any(v.version != DECEMBER_TARGET07_EXTERNAL_VERSIONS[Path(v.path).name]
+                           or (Path(v.path).name == "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml"
+                               and v.sha256 != DECEMBER_TARGET05_KNOWLEDGE_SHA256)
+                           for v in self.external_files)):
+                raise DiagnosticDenied("December @5 requires exact Target07/config acceptance")
 
 
 _DEMO_QUERY_SAFETY_SCHEMA = dict(_DEMO_COUNTING_SAFETY_SCHEMA,
@@ -3782,6 +3797,8 @@ def _check_december_debug_budget(db, record, *, pending):
         raise DiagnosticDenied("Target05 cannot precede a consumed Target04 allocation")
     if record.campaign_id == DECEMBER_DEBUG_TARGETS[2] and not set(DECEMBER_DEBUG_TARGETS[:2]) <= set(campaigns):
         raise DiagnosticDenied("Target06 requires preserved Target04 and Target05 allocations")
+    if record.campaign_id == DECEMBER_DEBUG_TARGETS[3] and not set(DECEMBER_DEBUG_TARGETS[:3]) <= set(campaigns):
+        raise DiagnosticDenied("Target07 requires preserved Target04/05/06 allocations")
     if len(campaigns) != len(set(campaigns)):
         raise DiagnosticDenied("December debug duplicate allocation", code="DUPLICATE_ATTEMPT")
     for campaign, request_id, _, _, raw in anchors:

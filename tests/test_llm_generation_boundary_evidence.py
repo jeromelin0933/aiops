@@ -247,7 +247,7 @@ def test_historical_failure_payload_and_digest_default_unchanged(case):
     wire=encode(f)
     assert 'parser_evidence' not in wire['fields'] and 'boundary_evidence' not in wire['fields']
     assert decode(wire)==f and decode(wire).boundary_evidence is None
-    old={k:v for k,v in asdict(f).items() if k not in ('parser_evidence','boundary_evidence')}
+    old={k:v for k,v in asdict(f).items() if k not in ('parser_evidence','boundary_evidence','validation_evidence')}
     old['failure_class']=f.failure_class.value;old['retry_safety']=f.retry_safety.value
     assert semantic_commitment(f)==sha256(('spec015-result-v1\n'+json.dumps(old,
         sort_keys=True,ensure_ascii=False,separators=(',',':'))).encode()).hexdigest()

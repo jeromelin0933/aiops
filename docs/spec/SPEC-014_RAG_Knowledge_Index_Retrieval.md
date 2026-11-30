@@ -1850,3 +1850,14 @@ Target06 使用獨立固定 External Root：`C:\Users\vincent\AppData\Local\Temp
 Target06 Parent Scope 必須精確綁定 Generation Profile @4、獨立 Run／Campaign／Grant、新 Human Source 與五檔 External Acceptance；不能沿用 Target04／05 已簽署 Grant。Budget 在既有 BEGIN IMMEDIATE 交易內保守配置三個 Slot，必須保留 Target04／05 Allocation Anchor、UNKNOWN／Hold／歷史 Review。prior occupancy=8、ceiling=20、allocation=[1,1,1] 不變；Target06 前瞻占用17/20不等於實際 HTTP Attempts。Duplicate、其他 Fence、異常 Source／Credential／Account 仍 Fail Closed。既有 Snapshot Read 不構成省略 C Operation 或 D Counting 的授權。
 
 本次僅完成離線支援；不簽發 Grant、不啟用正式 External Root、不預建 Run Workspace、不 Publish、不 Reservation、不 Dispatch。後續仍需 Human Checkpoint、精確補充授權 Provenance／Target Grant、Review／External Acceptance、E4／Safety Issuance、Protected Publication 與當下 Native Admission。第一份 Validated RCA 後立即停止 Provider 除錯。
+
+
+### Target07 最後有界 Try 的 Native Compatibility（2026-11-30）
+
+依 PM Decision「Target07 & Final RCA Strategy」（補充文件 SHA-256 `01507cf6b336960d8ef9c6bf55785a664b5c1778baef0fc2c33476d236892269`）與 SPEC Lead 本輪離線實作授權，僅新增 `dec17-rca-demo-20261129-07`。原 Parent Decision SHA `f49e0e54ab2529eae11f53b442eece65ce664c24a2733e9ecabd521348aa2576` 不變；新文件不覆寫 Parent。補充授權與新 Source／實際 Human Grant／Time 經既有 Publication Rebinding Provenance 獨立綁定，禁止假造 Issuance。
+
+Target07 唯一固定 External Root 為 `C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh-target07`，Workspace 為其下 `runs\protected-dec17-rca-demo-20261129-07`。本輪不得正式建立。沿用現有 Root Selector、Host／SID、ACL／File Identity、SHA／read locks、Freshness、Final Revalidation；無 caller path、環境 override、reparse 或歷史 Root fallback。版本精確為 demo.py=5、generation-demo.json=5、offline_ports.py=2、test_offline_integration.py=3、Knowledge Candidate=1；新測試 Revision 3 僅修正過期 Profile 斷言，原 Version 2 位元不變。Knowledge Config／Corpus／Index 不變。
+
+Parent Scope 僅接受 Target07 Profile @5、新 Source、獨立 Human Grant 與五檔 Acceptance。原子 Reservation 必須保留 Target04／05／06 三個 Anchor、全部 UNKNOWN／Hold／Review，配置[1,1,1]：prior8 + 四個Target各3 = prospective20/20，非實際HTTP Attempts。不得退款、重置、Same-Try Retry、自動花費餘額或增加Target08。Snapshot Read不授權省略新C Operation／D Counting。
+
+本次只完成離線支援，不建立Grant／Authority或Dispatch。後續需Human Checkpoint、獨立Grant／Acceptance、E4／Safety、Protected Publication與當下Native Admission。成功立即停止本輪Provider除錯，另行核准Positive Knowledge／SOP-backed Scope與必要展示額度；失敗停止此路徑，不自動建Target08。本輪20次上限不代表整個Real RCA開發的永久停損點，亦不容許本輪超限。

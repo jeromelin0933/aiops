@@ -22,7 +22,7 @@ from .contracts import (
     FailureClass, GenerationFailure, GenerationInput, GenerationPin, Guidance,
     Hypothesis, InvocationMetadata, KnowledgeReference, LocalReadStatus,
     RecoveryFact, ResultContent, ValidatedGenerationResult, ValidationFact,
-    VersionedIdentity, ParserFailureEvidence, ProviderBoundaryEvidence,
+    VersionedIdentity, ParserFailureEvidence, ProviderBoundaryEvidence, ValidationFailureEvidence,
 )
 from .identity import semantic_commitment
 from .config import load_generation_config, GenerationConfigError
@@ -32,7 +32,7 @@ TYPES = {cls.__name__: cls for cls in (
     CausalAssertion, CausalSupportProof, Claim, EvidenceReference,
     GenerationFailure, GenerationInput, GenerationPin, Guidance, Hypothesis,
     InvocationMetadata, KnowledgeReference, LogicalTryIdentity, ResultContent,
-    ValidationFact, VersionedIdentity, ParserFailureEvidence, ProviderBoundaryEvidence,
+    ValidationFact, VersionedIdentity, ParserFailureEvidence, ProviderBoundaryEvidence, ValidationFailureEvidence,
 )}
 ENUMS = {cls.__name__: cls for cls in (
     AdmittedRetryDisposition, CausalRelation, ClaimCategory,
@@ -54,7 +54,7 @@ def encode(value: object) -> object:
         return {"type": type(value).__name__, "fields": {
             field.name: encode(getattr(value, field.name)) for field in fields(value)
             if not (isinstance(value, GenerationFailure)
-                    and field.name in ("parser_evidence", "boundary_evidence")
+                    and field.name in ("parser_evidence", "boundary_evidence", "validation_evidence")
                     and getattr(value, field.name) is None)
             and not (isinstance(value, ProviderBoundaryEvidence)
                      and field.name in ("field_violations", "error_reason")
@@ -83,6 +83,8 @@ def decode(value: object) -> object:
                 raw = {**raw, "parser_evidence": None}  # unchanged historical payload/digest
             if cls is GenerationFailure and isinstance(raw, dict) and "boundary_evidence" not in raw:
                 raw = {**raw, "boundary_evidence": None}
+            if cls is GenerationFailure and isinstance(raw, dict) and "validation_evidence" not in raw:
+                raw = {**raw, "validation_evidence": None}
             if cls is ProviderBoundaryEvidence and isinstance(raw, dict):
                 raw = {"field_violations": None, "error_reason": None, **raw}
             if cls is ParserFailureEvidence and isinstance(raw, dict):

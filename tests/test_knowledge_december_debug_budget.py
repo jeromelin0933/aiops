@@ -218,7 +218,7 @@ def test_duplicate_anchor_corruption_not_deducted_twice(bounded):
             c._check_december_debug_budget(db,r,pending=False)
 
 
-@pytest.mark.parametrize('target_index',[0,1,2])
+@pytest.mark.parametrize('target_index',[0,1,2,3])
 def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_path,target_index):
     """New budget scope through existing C/D/A/E with synthetic ports only."""
     from copy import deepcopy
@@ -243,7 +243,7 @@ def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_
         for name in c.DECEMBER_EXTERNAL_NAMES:
             (target05_root/name).write_bytes(candidate_bytes(name))
         monkeypatch.setattr(c,'DECEMBER_TARGET05_EXTERNAL_ROOT',target05_root)
-    if target_index == 2:
+    if target_index >= 2:
         seed_anchor(f,target(f,1))
         from test_knowledge_target06_contract import candidate_bytes_v4
         target06_root=tmp_path/'accepted-target06-fixture'
@@ -251,6 +251,14 @@ def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_
         for name in c.DECEMBER_EXTERNAL_NAMES:
             (target06_root/name).write_bytes(candidate_bytes_v4(name))
         monkeypatch.setattr(c,'DECEMBER_TARGET06_EXTERNAL_ROOT',target06_root)
+    if target_index == 3:
+        seed_anchor(f,target(f,2))
+        from test_knowledge_target07_contract import candidate_bytes_v5
+        target07_root=tmp_path/'accepted-target07-fixture'
+        target07_root.mkdir();(target07_root/'runs').mkdir()
+        for name in c.DECEMBER_EXTERNAL_NAMES:
+            (target07_root/name).write_bytes(candidate_bytes_v5(name))
+        monkeypatch.setattr(c,'DECEMBER_TARGET07_EXTERNAL_ROOT',target07_root)
     r=target(f,target_index,grant_reference='UNIT-DELEGATED-TARGET-NOT-REAL-AUTHORITY')
     f['target']=r
     monkeypatch.setattr(helper,'facts',lambda **kw:facts(pm_approval_reference=r.pm_approval_reference,**kw))
@@ -260,10 +268,10 @@ def test_new_target04_budget_guard_native_mock_pipeline(bounded,monkeypatch,tmp_
     value['free_tier_evidence']['data_use_permission']['pm_approval_reference']=r.pm_approval_reference
     scope=json.loads(json.dumps(asdict(scope_for(f,r))))
     if target_index:
-        scope['generation_profile_version']='4' if target_index == 2 else '3'
+        scope['generation_profile_version']='5' if target_index == 3 else '4' if target_index == 2 else '3'
     for item in scope['external_files']:
         if target_index:
-            item['version']=(c.DECEMBER_TARGET06_EXTERNAL_VERSIONS if target_index == 2
+            item['version']=(c.DECEMBER_TARGET07_EXTERNAL_VERSIONS if target_index == 3 else c.DECEMBER_TARGET06_EXTERNAL_VERSIONS if target_index == 2
                              else c.DECEMBER_TARGET05_EXTERNAL_VERSIONS)[Path(item['path']).name]
         item['sha256']=sha256(Path(item['path']).read_bytes()).hexdigest()
     value['december_demo_execution']=scope

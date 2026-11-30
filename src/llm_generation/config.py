@@ -95,7 +95,7 @@ class GenerationConfig:
         if self.version == "2.0":
             identity_parts += (self.causal_rule_policy_id, self.causal_rule_policy_version)
         demo_wire = (self.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
-                     and self.pin.profile.version in ("3", "4"))
+                     and self.pin.profile.version in ("3", "4", "5"))
         if demo_wire:
             from hashlib import sha256
             from .schema import (DEMO_WIRE_SCHEMA_IDENTITY, DEMO_WIRE_SCHEMA_VERSION,
@@ -107,6 +107,7 @@ class GenerationConfig:
                     or self.pin.model != "gemini-3.5-flash-lite"
                     or self.pin.configuration.version != self.pin.profile.version
                     or self.pin.profile.version == "4" and self.pin.prompt != VersionedIdentity("spec016-rca-prompt-v1", "3")
+                    or self.pin.profile.version == "5" and self.pin.prompt != VersionedIdentity("spec016-rca-prompt-v1", "4")
                     or self.pin.result_schema != VersionedIdentity("spec015-rca-result-v1", "1")
                     or self.provider_wire_schema != VersionedIdentity(DEMO_WIRE_SCHEMA_IDENTITY, DEMO_WIRE_SCHEMA_VERSION)
                     or self.result_schema_commitment != digest(result_json_schema_v1())
@@ -127,7 +128,8 @@ def parse_generation_config(raw: object) -> GenerationConfig:
     if raw.get("version") == "2.0":
         names |= {"causal_rule_policy_id", "causal_rule_policy_version"}
     if raw.get("profile") in ({"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "3"},
-                              {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "4"}):
+                              {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "4"},
+                              {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "5"}):
         names |= {"provider_wire_schema", "provider_wire_schema_commitment"}
     root = _keys(raw, names, "generation config")
     try:

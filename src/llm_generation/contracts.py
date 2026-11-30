@@ -402,6 +402,50 @@ class ParserFailureEvidence:
             raise TypeError("validated invocation metadata required")
 
 
+VALIDATION_RULE_FIELDS = {
+    "OBSERVED_FACT_CANONICAL_TEXT": frozenset({"claims[].text"}),
+    "SUMMARY_COVERAGE": frozenset({"summary"}),
+    "SEVERITY_COVERAGE": frozenset({"severity_assessment"}),
+    "HYPOTHESIS_STATEMENT_COVERAGE": frozenset({"hypotheses[].statement"}),
+    "HYPOTHESIS_REASONING_COVERAGE": frozenset({"hypotheses[].reasoning_summary"}),
+    "GUIDANCE_TEXT_COVERAGE": frozenset({"guidance[].description"}),
+    "FACTUAL_PRESENTATION_CLAIM_CATEGORY": frozenset({"summary_claim_ids", "severity_claim_ids"}),
+    "HYPOTHESIS_CLAIM_CATEGORY": frozenset({"hypotheses[].claim_ids"}),
+    "HYPOTHESIS_SUPPORT_COVERAGE": frozenset({"hypotheses[].supporting_evidence_ids"}),
+    "HYPOTHESIS_CONTRADICTION_COVERAGE": frozenset({"hypotheses[].contradicting_evidence_ids"}),
+    "INFERENCE_EVIDENCE_CONFLICT": frozenset({"claims[].contradicting_evidence_ids"}),
+    "UNSUPPORTED_CERTAINTY": frozenset({"claims[].text"}),
+    "IDENTIFIED_CONTRACT_VERSION": frozenset({"diagnostic_conclusion"}),
+    "MOST_SUPPORTED_INFERENCE_REQUIRED": frozenset({"diagnostic_conclusion"}),
+    "MOST_SUPPORTED_TOP_LOW": frozenset({"hypotheses[].evidential_support"}),
+    "MOST_SUPPORTED_TIED_TOP": frozenset({"hypotheses[].evidential_support"}),
+}
+
+
+def validate_validation_rule(rule_code, field_path):
+    if (type(rule_code) is not str or type(field_path) is not str
+            or field_path not in VALIDATION_RULE_FIELDS.get(rule_code, ())):
+        raise ValueError("closed validation rule/path required")
+
+
+@dataclass(frozen=True, slots=True)
+class ValidationFailureEvidence:
+    """Local guard metadata and validated response scalars, never rejected values."""
+    rule_code: str | None
+    field_path: str | None
+    response_sha256: str | None
+    usage: InvocationMetadata | None
+
+    def __post_init__(self):
+        if self.rule_code is not None or self.field_path is not None:
+            validate_validation_rule(self.rule_code, self.field_path)
+        if self.response_sha256 is not None and (type(self.response_sha256) is not str
+                or not _HASH.fullmatch(self.response_sha256)):
+            raise ValueError("response commitment invalid")
+        if self.usage is not None and not isinstance(self.usage, InvocationMetadata):
+            raise TypeError("validated invocation metadata required")
+
+
 SAFE_PROVIDER_FIELD_PATHS = frozenset({
     "generation_config.response_json_schema", "generation_config.response_schema",
     "generation_config.response_mime_type", "generation_config.max_output_tokens",
@@ -507,8 +551,14 @@ class GenerationFailure:
     same_try_eligible: bool = False
     parser_evidence: ParserFailureEvidence | None = None
     boundary_evidence: ProviderBoundaryEvidence | None = None
+    validation_evidence: ValidationFailureEvidence | None = None
 
     def __post_init__(self) -> None:
+        if self.validation_evidence is not None:
+            if not isinstance(self.validation_evidence, ValidationFailureEvidence):
+                raise TypeError("typed validation evidence required")
+            if self.validation_evidence.rule_code is not None and self.failure_class is not FailureClass.GROUNDING:
+                raise ValueError("grounding rule must describe a grounding failure")
         if self.boundary_evidence is not None and not isinstance(self.boundary_evidence, ProviderBoundaryEvidence):
             raise TypeError("typed sanitized boundary evidence required")
         if self.parser_evidence is not None and not isinstance(self.parser_evidence, ParserFailureEvidence):

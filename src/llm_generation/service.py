@@ -18,12 +18,12 @@ from rca_persistence.contracts import AdmittedRetryDisposition as RetrySafety, A
 from .config import GenerationConfig, GenerationConfigError, load_generation_config
 from .contracts import (
     FailureClass, GenerationFailure, GenerationInput, InvocationMetadata,
-    LocalReadStatus, ValidatedGenerationResult, safe_text, ParserFailureEvidence, ProviderBoundaryEvidence,
+    LocalReadStatus, ValidatedGenerationResult, safe_text, ParserFailureEvidence, ProviderBoundaryEvidence, ValidationFailureEvidence,
 )
 from .identity import semantic_commitment
 from .ports import AttemptPublicReader, EvidencePublicReader, KnowledgePublicReader
 from .schema import (StructuredOutputError, _FORBIDDEN_CONTEXT, parse_structured_output,
-                     structured_failure_code, prompt_contract_rules_v1)
+                     structured_failure_code, prompt_contract_rules_v1, prompt_contract_rules_v2)
 from .sqlite_store import CandidateDStore
 from .validation import (
     DegradedAuthorizationFact, GenerationValidationError,
@@ -221,6 +221,16 @@ def _grounding_reference_catalog(source: GenerationInput) -> list[dict]:
         observed_fact_text=observed_fact_text(fact)) for i, (path, fact) in enumerate(facts)]
 
 
+def prompt_contract_commitment(config: GenerationConfig) -> str:
+    """Static Prompt contract SHA, distinct from an actual request/body SHA."""
+    if config.pin.profile.identity != "demo-google-gemini35-flash-lite-generation-profile-v1" or config.pin.profile.version not in ("4", "5"):
+        raise ValueError("versioned December contract prompt required")
+    rules = prompt_contract_rules_v2(config) if config.pin.profile.version == "5" else prompt_contract_rules_v1(config)
+    value = dict(identity=config.pin.prompt.identity, version=config.pin.prompt.version,
+        template=config.prompt_template, local_contract_rules=rules)
+    return sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+
+
 def render_prompt(source: GenerationInput, config: GenerationConfig) -> str:
     """Use only versioned template and exact admitted projection values."""
     if source.pin != config.pin:
@@ -237,10 +247,13 @@ def render_prompt(source: GenerationInput, config: GenerationConfig) -> str:
         "knowledge": source.knowledge_projection,
         **({"grounding_reference_catalog": _grounding_reference_catalog(source)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
-           and source.pin.profile.version in ("2", "3", "4") else {}),
+           and source.pin.profile.version in ("2", "3", "4", "5") else {}),
         **({"local_contract_rules": prompt_contract_rules_v1(config)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
            and source.pin.profile.version == "4" else {}),
+        **({"local_contract_rules": prompt_contract_rules_v2(config)}
+           if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
+           and source.pin.profile.version == "5" else {}),
     }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     if len(prompt.encode("utf-8")) > min(config.bounds.maximum_request_bytes, config.bounds.maximum_input_bytes):
         raise ValueError("rendered prompt exceeds request/input bound")
@@ -325,6 +338,19 @@ def _same_try_safety_fact(kind: FailureClass, safety: RetrySafety) -> bool:
     return safety is RetrySafety.RETRYABLE and kind in _SAME_TRY_SAFE_FAILURES
 
 
+def _response_sha256(raw: object) -> str | None:
+    """Commit only an observed representation; never persist the body."""
+    if isinstance(raw, str):
+        return sha256(raw.encode("utf-8")).hexdigest()
+    if isinstance(raw, bytes):
+        return sha256(raw).hexdigest()
+    try:
+        return sha256(json.dumps(raw, sort_keys=True, ensure_ascii=False,
+            separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+    except (TypeError, ValueError):
+        return None
+
+
 class GenerationService:
     def __init__(
         self, store: CandidateDStore, provider: GenerationProvider,
@@ -353,10 +379,11 @@ class GenerationService:
     def _failure(self, source: GenerationInput, kind: FailureClass,
                  safety: RetrySafety, detail: str, calls: int = 0,
                  preflight_calls: int = 0, *, parser_evidence: ParserFailureEvidence | None = None,
-                 boundary_evidence: ProviderBoundaryEvidence | None = None) -> ExecutionReceipt:
+                 boundary_evidence: ProviderBoundaryEvidence | None = None,
+                 validation_evidence: ValidationFailureEvidence | None = None) -> ExecutionReceipt:
         failure = GenerationFailure(
             source.try_identity, source.operation_id, kind, safety, detail,
-            subject_input_commitment(source), _same_try_safety_fact(kind, safety), parser_evidence, boundary_evidence,
+            subject_input_commitment(source), _same_try_safety_fact(kind, safety), parser_evidence, boundary_evidence, validation_evidence,
         )
         committed = self.store.commit_failure(failure)
         if committed.status is LocalReadStatus.FOUND:
@@ -660,7 +687,10 @@ class GenerationService:
                 FailureClass.IDENTITY_CONTRADICTION, FailureClass.LOCAL_INTEGRITY,
             } else RetrySafety.NON_RETRYABLE
             return self._failure(source, exc.failure_class, safety,
-                                 "deterministic validation rejected", 1, 1)
+                                 "deterministic validation rejected", 1, 1,
+                                 boundary_evidence=response.boundary_evidence,
+                                 validation_evidence=ValidationFailureEvidence(
+                                     exc.rule_code, exc.field_path, _response_sha256(response.structured_output), metadata))
         committed = self.store.commit_result(validated)
         if committed.status is not LocalReadStatus.FOUND:
             return self._local_fault(source, committed.status, 1, 1)

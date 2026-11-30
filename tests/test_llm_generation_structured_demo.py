@@ -52,7 +52,7 @@ def test_schema_complete_native_shape(case):
         assert child['additionalProperties'] is False
 
 
-@pytest.mark.parametrize('profile_version', ['2', '3', '4'])
+@pytest.mark.parametrize('profile_version', ['2', '3', '4', '5'])
 def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_path, profile_version):
     from google import genai
     from google.genai import types
@@ -64,6 +64,9 @@ def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_p
     if profile_version == '4':
         from test_llm_generation_target06_contract import v4_config
         config = v4_config()
+    if profile_version == '5':
+        from test_llm_generation_target07_validation import v5_config
+        config = v5_config()
     source = replace(case.content.input, pin=config.pin)
     case.config = config
     case.content = replace(case.content, input=source,
@@ -88,11 +91,11 @@ def test_pinned_sdk_schema_to_grounded_durable_result_and_projection(case, tmp_p
         wire = body['generationConfig']
         from llm_generation.schema import demo_wire_json_schema_v1
         assert wire['responseJsonSchema'] == (demo_wire_json_schema_v1()
-            if profile_version in ('3', '4') else result_json_schema_v1())
+            if profile_version in ('3', '4', '5') else result_json_schema_v1())
         assert wire['responseMimeType'] == 'application/json'
         assert 'responseSchema' not in wire
         prompt = json.loads(body['contents'][0]['parts'][0]['text'])
-        assert ('local_contract_rules' in prompt) == (profile_version == '4')
+        assert ('local_contract_rules' in prompt) == (profile_version in ('4', '5'))
         assert prompt['grounding_reference_catalog'][0]['canonical_path'] == '/event_projections/0'
         assert any(item['canonical_path'].startswith('/semantic_evidence/normalized_evidence/')
                    for item in prompt['grounding_reference_catalog'])
@@ -158,7 +161,7 @@ def test_legacy_failure_codec_and_commitment_preserved(case):
     encoded=encode(failure)
     assert 'parser_evidence' not in encoded['fields']
     assert decode(encoded)==failure
-    old_plain={k:v for k,v in asdict(failure).items() if k not in ('parser_evidence','boundary_evidence')}
+    old_plain={k:v for k,v in asdict(failure).items() if k not in ('parser_evidence','boundary_evidence','validation_evidence')}
     old_plain['failure_class']=failure.failure_class.value
     old_plain['retry_safety']=failure.retry_safety.value
     expected=sha256(('spec015-result-v1\n'+json.dumps(old_plain,sort_keys=True,

@@ -23,7 +23,7 @@ def _plain(value: object) -> object:
     if is_dataclass(value) and not isinstance(value, type):
         return {field.name: _plain(getattr(value, field.name)) for field in fields(value)
                 if not (type(value).__name__ == "GenerationFailure"
-                        and field.name in ("parser_evidence", "boundary_evidence")
+                        and field.name in ("parser_evidence", "boundary_evidence", "validation_evidence")
                         and getattr(value, field.name) is None)
                 and not (type(value).__name__ == "ProviderBoundaryEvidence"
                          and field.name in ("field_violations", "error_reason")

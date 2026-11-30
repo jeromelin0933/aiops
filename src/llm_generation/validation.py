@@ -18,7 +18,7 @@ from rca_shared.claim_types import ClaimCategory
 from .config import GenerationConfig
 from .contracts import (
     CausalRelation, CausalSupportProof, FailureClass, ResultContent,
-    ValidatedGenerationResult, ValidationFact, safe_text,
+    ValidatedGenerationResult, ValidationFact, safe_text, validate_validation_rule,
 )
 from .identity import semantic_commitment
 from .ports import AttemptPublicReader, EvidencePublicReader, KnowledgePublicReader
@@ -29,11 +29,16 @@ from .schema import _FORBIDDEN_CONTEXT
 class GenerationValidationError(ValueError):
     """Safe, typed deterministic validation rejection; never embeds provider text."""
 
-    def __init__(self, failure_class: FailureClass, detail: str) -> None:
+    def __init__(self, failure_class: FailureClass, detail: str, *, rule_code=None, field_path=None) -> None:
         if not isinstance(failure_class, FailureClass):
             raise TypeError("failure_class must be canonical")
         super().__init__(detail)
         self.failure_class = failure_class
+        if rule_code is not None or field_path is not None:
+            validate_validation_rule(rule_code, field_path)
+            if failure_class is not FailureClass.GROUNDING:
+                raise ValueError("grounding rule requires grounding classification")
+        self.rule_code, self.field_path = rule_code, field_path
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,8 +62,8 @@ class DegradedAuthorizationFact:
             raise TypeError("degraded authorization decisions must be explicit booleans")
 
 
-def _reject(kind: FailureClass, detail: str) -> None:
-    raise GenerationValidationError(kind, detail)
+def _reject(kind: FailureClass, detail: str, *, rule_code=None, field_path=None) -> None:
+    raise GenerationValidationError(kind, detail, rule_code=rule_code, field_path=field_path)
 
 
 def _canonical(value: object) -> str:
@@ -125,27 +130,28 @@ def _fact_at(snapshot: EvidenceSnapshot, path: str) -> object:
 def _presentation(content: ResultContent) -> None:
     claims = {item.claim_id: item for item in content.claims}
 
-    def exact(text: str, ids: tuple[str, ...], field: str) -> None:
+    def exact(text: str, ids: tuple[str, ...], field: str, rule_code: str, field_path: str) -> None:
         if not ids or text != "; ".join(claims[item].text for item in ids):
-            _reject(FailureClass.GROUNDING, f"{field} is not exactly covered by admitted claims")
+            _reject(FailureClass.GROUNDING, f"{field} is not exactly covered by admitted claims", rule_code=rule_code, field_path=field_path)
 
-    exact(content.summary, content.summary_claim_ids, "summary")
-    exact(content.severity_assessment, content.severity_claim_ids, "severity")
+    exact(content.summary, content.summary_claim_ids, "summary", "SUMMARY_COVERAGE", "summary")
+    exact(content.severity_assessment, content.severity_claim_ids, "severity", "SEVERITY_COVERAGE", "severity_assessment")
     factual = {ClaimCategory.OBSERVED_FACT, ClaimCategory.ANALYTICAL_INFERENCE}
     if any(claims[item].category not in factual for item in (*content.summary_claim_ids, *content.severity_claim_ids)):
-        _reject(FailureClass.GROUNDING, "factual presentation uses a guidance claim")
+        _reject(FailureClass.GROUNDING, "factual presentation uses a guidance claim", rule_code="FACTUAL_PRESENTATION_CLAIM_CATEGORY",
+            field_path="summary_claim_ids" if any(claims[i].category not in factual for i in content.summary_claim_ids) else "severity_claim_ids")
     for item in content.hypotheses:
-        exact(item.statement, item.claim_ids, "hypothesis")
-        exact(item.reasoning_summary, item.claim_ids, "reasoning")
+        exact(item.statement, item.claim_ids, "hypothesis", "HYPOTHESIS_STATEMENT_COVERAGE", "hypotheses[].statement")
+        exact(item.reasoning_summary, item.claim_ids, "reasoning", "HYPOTHESIS_REASONING_COVERAGE", "hypotheses[].reasoning_summary")
         if any(claims[claim_id].category not in factual for claim_id in item.claim_ids):
-            _reject(FailureClass.GROUNDING, "hypothesis uses a guidance claim")
+            _reject(FailureClass.GROUNDING, "hypothesis uses a guidance claim", rule_code="HYPOTHESIS_CLAIM_CATEGORY", field_path="hypotheses[].claim_ids")
         covered = tuple(claims[claim_id] for claim_id in item.claim_ids)
         if not set(item.supporting_evidence_ids) <= set().union(*(claim.supporting_evidence_ids for claim in covered)):
-            _reject(FailureClass.GROUNDING, "hypothesis support exceeds covered claims")
+            _reject(FailureClass.GROUNDING, "hypothesis support exceeds covered claims", rule_code="HYPOTHESIS_SUPPORT_COVERAGE", field_path="hypotheses[].supporting_evidence_ids")
         if not set(item.contradicting_evidence_ids) <= set().union(*(claim.contradicting_evidence_ids for claim in covered)):
-            _reject(FailureClass.GROUNDING, "hypothesis contradiction exceeds covered claims")
+            _reject(FailureClass.GROUNDING, "hypothesis contradiction exceeds covered claims", rule_code="HYPOTHESIS_CONTRADICTION_COVERAGE", field_path="hypotheses[].contradicting_evidence_ids")
     for item in (*content.remediation, *content.prevention):
-        exact(item.description, item.claim_ids, "guidance")
+        exact(item.description, item.claim_ids, "guidance", "GUIDANCE_TEXT_COVERAGE", "guidance[].description")
         expected = ClaimCategory.KNOWLEDGE_BACKED_GUIDANCE if item.source is GuidanceSource.SOP_BACKED else ClaimCategory.MODEL_SUGGESTED_GUIDANCE
         if any(claims[claim_id].category is not expected for claim_id in item.claim_ids):
             _reject(FailureClass.KNOWLEDGE_AUTHORITY, "guidance claim category contradicts source")
@@ -163,7 +169,7 @@ def _calibration(
         if any(term in claim.text.lower() for term in (
             "definitely", "proven root cause", "certainly", "必然", "已證實",
         )):
-            _reject(FailureClass.GROUNDING, "analytical inference asserts unsupported certainty")
+            _reject(FailureClass.GROUNDING, "analytical inference asserts unsupported certainty", rule_code="UNSUPPORTED_CERTAINTY", field_path="claims[].text")
     proofs = {item.inference_claim_id: item for item in content.causal_proofs}
     for proof in content.causal_proofs:
         expected = derive_causal_support_proof(content, config, evidence, proof.inference_claim_id)
@@ -171,7 +177,7 @@ def _calibration(
             _reject(FailureClass.GROUNDING, "causal proof differs from exact deterministic rule result")
     if content.diagnostic_conclusion is DiagnosticConclusion.IDENTIFIED:
         if content.contract_version != "2" or config.version != "2.0":
-            _reject(FailureClass.GROUNDING, "identified causality lacks a supported causal assertion")
+            _reject(FailureClass.GROUNDING, "identified causality lacks a supported causal assertion", rule_code="IDENTIFIED_CONTRACT_VERSION", field_path="diagnostic_conclusion")
         claims = {item.claim_id: item for item in content.claims}
         top = content.hypotheses[0]
         covered_inference = tuple(
@@ -206,7 +212,9 @@ def _calibration(
         top = content.hypotheses[0]
         if (not inference or top.evidential_support is EvidentialSupport.LOW
                 or (len(content.hypotheses) > 1 and top.evidential_support is content.hypotheses[1].evidential_support)):
-            _reject(FailureClass.GROUNDING, "most-supported conclusion lacks a distinct supported hypothesis")
+            _reject(FailureClass.GROUNDING, "most-supported conclusion lacks a distinct supported hypothesis",
+                rule_code="MOST_SUPPORTED_INFERENCE_REQUIRED" if not inference else "MOST_SUPPORTED_TOP_LOW" if top.evidential_support is EvidentialSupport.LOW else "MOST_SUPPORTED_TIED_TOP",
+                field_path="diagnostic_conclusion" if not inference else "hypotheses[].evidential_support")
 
 
 def _evidence(content: ResultContent, reader: EvidencePublicReader) -> tuple[EvidenceSnapshot, EvidenceRevision]:
@@ -235,10 +243,10 @@ def _evidence(content: ResultContent, reader: EvidencePublicReader) -> tuple[Evi
     for claim in content.claims:
         if claim.category is ClaimCategory.OBSERVED_FACT:
             if claim.text != observed_fact_text(facts[claim.supporting_evidence_ids[0]]):
-                _reject(FailureClass.GROUNDING, "Observed Fact rendering differs from immutable Evidence")
+                _reject(FailureClass.GROUNDING, "Observed Fact rendering differs from immutable Evidence", rule_code="OBSERVED_FACT_CANONICAL_TEXT", field_path="claims[].text")
         elif claim.category is ClaimCategory.ANALYTICAL_INFERENCE:
             if not isinstance(claim.contradicting_evidence_ids, tuple) or set(claim.supporting_evidence_ids) & set(claim.contradicting_evidence_ids):
-                _reject(FailureClass.GROUNDING, "inference support and contradiction structure is invalid")
+                _reject(FailureClass.GROUNDING, "inference support and contradiction structure is invalid", rule_code="INFERENCE_EVIDENCE_CONFLICT", field_path="claims[].contradicting_evidence_ids")
     return snapshot, revision
 
 

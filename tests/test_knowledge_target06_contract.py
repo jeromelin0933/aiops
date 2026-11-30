@@ -51,7 +51,7 @@ def test_target06_cannot_skip_prior_anchor(bounded):
     with pytest.raises(c.DiagnosticDenied,match='requires preserved'):reserve(bounded,r)
 
 @pytest.mark.parametrize('field,value',[
-    ('run_id','dec17-rca-demo-20261129-07'),('generation_profile_version','3'),
+    ('run_id','dec17-rca-demo-20261129-08'),('generation_profile_version','3'),
     ('repository_revision','0'*40),('grant_reference','OTHER'),
     ('expires_at','2000-01-01T00:00:00Z'),('physical_call_allocation',(1,0,1)),
     ('generation_model','gemini-2.5-flash')])
@@ -67,11 +67,11 @@ def test_fixed_five_tuple_binding_denied(bounded,tamper):
     else:items=tuple(replace(v,sha256='0'*64) if Path(v.path).suffix=='.yaml' else v for v in s.external_files)
     with pytest.raises(c.DiagnosticDenied):replace(s,external_files=items).matches_record(r,bounded['risk_value'])
 
-def test_no_target07_or_cross_target_grant(bounded):
+def test_no_target08_or_cross_target_grant(bounded):
     r=target(bounded,2)
-    assert len(c.DECEMBER_DEBUG_TARGETS)==3
+    assert len(c.DECEMBER_DEBUG_TARGETS)==4
     with pytest.raises(c.DiagnosticDenied):target(bounded,2,grant_reference=target(bounded,1).pm_approval_reference)
-    wire=asdict(r);wire['campaign_id']='dec17-rca-demo-20261129-07'
+    wire=asdict(r);wire['campaign_id']='dec17-rca-demo-20261129-08'
     with pytest.raises(c.DiagnosticDenied):c.DiagnosticAuthorizationRecord.from_json(json.dumps(wire).encode())
 
 def test_final_guard_new_fence_and_overbudget_fail_closed(bounded):

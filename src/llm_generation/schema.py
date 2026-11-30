@@ -34,7 +34,7 @@ DEMO_WIRE_SCHEMA_VERSION = "1"
 
 
 def demo_wire_json_schema_v1() -> dict[str, Any]:
-    """Profiles @3/@4: local v1 remains complete; remove three wire bounds."""
+    """Profiles @3/@4/@5: local v1 remains complete; remove three wire bounds."""
     schema = deepcopy(result_json_schema_v1())
 
     def visit(value):
@@ -118,6 +118,18 @@ def prompt_contract_rules_v1(config: GenerationConfig) -> dict[str, Any]:
             "Use exact admitted catalog EvidenceReference fields and the input Evidence snapshot ID; Knowledge references use the input Knowledge snapshot and actual admitted provenance. No invented reference, path or commitment. SHA-256 fields are exactly 64 lowercase hex characters.",
             "Canonical evidence paths start with / and contain neither // nor a double dot (..). All cross-field, grounding and local bounds remain mandatory even when absent from the Provider Wire Schema.",
         ])
+
+
+def prompt_contract_rules_v2(config: GenerationConfig) -> dict[str, Any]:
+    """Prompt @4: clarify existing predicates, not new result admission rules."""
+    rules = prompt_contract_rules_v1(config)
+    rules["rules"] = list(rules["rules"]) + [
+        "Copy each OBSERVED_FACT claim text verbatim from the catalog observed_fact_text, not from a paraphrase: no pretty-printing, JSON field reordering, translation or summary. Outer JSON escaping must decode to exactly that canonical text; do not change reference fields.",
+        "ANALYTICAL_INFERENCE supporting_evidence_ids and contradicting_evidence_ids must be disjoint. Empty contradiction lists are legal; never invent counter-evidence. Retain the required nonempty support and support grade.",
+        "For this v1 Result Contract, IDENTIFIED is not admissible despite appearing in the schema enum. MOST_SUPPORTED requires an inference claim, a top hypothesis grade other than LOW, and no equal support grade for the first two hypotheses. Do not inflate grades to pass: insufficient/LOW or indistinguishable evidence may use INCONCLUSIVE, which is a valid result.",
+        "Inference text must avoid these literal substrings (English comparison is case-insensitive): definitely; proven root cause; certainly; 必然; 已證實. Even negating or quoting these substrings is rejected by the current validator. State uncertainty without them.",
+    ]
+    return rules
 
 
 def structured_failure_code(exc: StructuredOutputError) -> str:
