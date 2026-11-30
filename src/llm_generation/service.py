@@ -223,9 +223,10 @@ def _grounding_reference_catalog(source: GenerationInput) -> list[dict]:
 
 def prompt_contract_commitment(config: GenerationConfig) -> str:
     """Static Prompt contract SHA, distinct from an actual request/body SHA."""
-    if config.pin.profile.identity != "demo-google-gemini35-flash-lite-generation-profile-v1" or config.pin.profile.version not in ("4", "5"):
+    if config.pin.profile.identity != "demo-google-gemini35-flash-lite-generation-profile-v1" or config.pin.profile.version not in ("4", "5", "6"):
         raise ValueError("versioned December contract prompt required")
-    rules = prompt_contract_rules_v2(config) if config.pin.profile.version == "5" else prompt_contract_rules_v1(config)
+    from .claims_first import prompt_rules
+    rules = prompt_rules(config) if config.version == "3.0" else prompt_contract_rules_v2(config) if config.pin.profile.version == "5" else prompt_contract_rules_v1(config)
     value = dict(identity=config.pin.prompt.identity, version=config.pin.prompt.version,
         template=config.prompt_template, local_contract_rules=rules)
     return sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
@@ -239,15 +240,17 @@ def render_prompt(source: GenerationInput, config: GenerationConfig) -> str:
         safe_text(value, "prompt component", 32768)
         if _FORBIDDEN_CONTEXT.search(value):
             raise ValueError("prompt contains forbidden evaluation context")
+    from .claims_first import prompt_rules
     prompt = json.dumps({
         "prompt_identity": config.pin.prompt.identity,
         "prompt_version": config.pin.prompt.version,
         "template": config.prompt_template,
+        **({"local_contract_rules": prompt_rules(config)} if config.version == "3.0" else {}),
         "evidence": source.evidence_projection,
         "knowledge": source.knowledge_projection,
         **({"grounding_reference_catalog": _grounding_reference_catalog(source)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
-           and source.pin.profile.version in ("2", "3", "4", "5") else {}),
+           and source.pin.profile.version in ("2", "3", "4", "5", "6") else {}),
         **({"local_contract_rules": prompt_contract_rules_v1(config)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
            and source.pin.profile.version == "4" else {}),

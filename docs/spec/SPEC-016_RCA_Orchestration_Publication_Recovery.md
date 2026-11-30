@@ -936,3 +936,19 @@ spec016-rca-prompt-v1@3 僅對 Target06 Demo Profile @4 增加 SPEC-015 本地�
 既有Demo Report從新增validation_evidence讀取Usage／Rule／Path／Response Commitment；Parser failure仍使用parser_evidence，兩者不混稱。若未知則null，usage缺省不等於零Calls。Grounding失敗仍NON_RETRYABLE／STOP，不Publish、不自動下一Target。成功仍必須Validated Result、Projection、Durable Commit／Reopen、Public Read與隔離Demo Publication，不能冒充Formal RCA／真實S2 Capture。
 
 Human Source Checkpoint後才準備正式新Source Publisher／Grant／Acceptance／Publication。保留獨立Final Human Live Confirmation與Post-call Readonly。PowerShell產物須由解碼後文字移除重複leading BOM，再以適用UTF-8編碼一次；確認至多一個BOM，除Parser語法外須核驗Windows PowerShell實際第一行讀取／執行。不得把舊Source或未簽署Candidate當成新Live Authority。
+# Claims-first Composition 與既有 A／D／E 接線（2026-11-30）
+
+Profile @6／Prompt @5／Configuration revision 6 使用 SPEC-015 新 Provider
+`spec015-rca-claims-first-v1@1`，再確定性組成既有 Native Result v1。
+保持 Candidate D 唯一 Validated Result Authority、Candidate A Artifact Projection、
+Candidate E Publication／Recovery 及 Public Interfaces。Parser／DTO／Grounding 全部完成前
+不得 commit Validated Result 或發布；組成不是生成後 Host Auto-repair。
+
+新版只把已選定 Claim 的 canonical content、引用聯集與類別衍生為展示欄位，不創造模型
+分析、不注入固定 RCA 答案或 Ground Truth。原 Parser／Validation／Boundary Failure Evidence
+仍保存合法 response commitment／usage，失敗一律 fail closed，無 Same-Try Retry。
+
+Target08 仍須新 Source Human Checkpoint、獨立 Grant、External Acceptance、Safety／E4、
+Human Protected Publication 與當下 Native Admission。使用既有 Module Import Native Entry，
+不新增 Runner／Publisher。NO_MATCH 成功僅能聲稱 Synthetic Evidence-grounded RCA，
+不可聲稱 SOP-backed 或 Formal Current RCA。第一份成功立即停止本輪除錯，剩餘額度不得轉用。

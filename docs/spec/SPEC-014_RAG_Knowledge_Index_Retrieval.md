@@ -1861,3 +1861,28 @@ Target07 唯一固定 External Root 為 `C:\Users\vincent\AppData\Local\Temp\aio
 Parent Scope 僅接受 Target07 Profile @5、新 Source、獨立 Human Grant 與五檔 Acceptance。原子 Reservation 必須保留 Target04／05／06 三個 Anchor、全部 UNKNOWN／Hold／Review，配置[1,1,1]：prior8 + 四個Target各3 = prospective20/20，非實際HTTP Attempts。不得退款、重置、Same-Try Retry、自動花費餘額或增加Target08。Snapshot Read不授權省略新C Operation／D Counting。
 
 本次只完成離線支援，不建立Grant／Authority或Dispatch。後續需Human Checkpoint、獨立Grant／Acceptance、E4／Safety、Protected Publication與當下Native Admission。成功立即停止本輪Provider除錯，另行核准Positive Knowledge／SOP-backed Scope與必要展示額度；失敗停止此路徑，不自動建Target08。本輪20次上限不代表整個Real RCA開發的永久停損點，亦不容許本輪超限。
+# Claims-first Budget Extension（2026-11-30，新增版本）
+
+PM Decision — Claims-first RCA Simplification，SHA-256
+`dac222e6c87170657e0ce415dc439adc5aab7eccb213f55ddafbdbe46bd89f6c`，
+授權原有20保守占用之後新增最多6個 Physical Provider Attempts，最多兩個獨立 Target。
+沿用原 Ledger、BEGIN IMMEDIATE、三 Slot 永久保守 Reservation 與 Final Revalidation。
+不新增 Store／Schema Migration，不釋放 UNKNOWN／Hold，不將 Allocation 當作觀測 Usage。
+
+`demo-december-debug-call-budget-v1@1` 保留 prior=8、ceiling=20、allocation=3 及原 Parent SHA
+`f49e0e54ab2529eae11f53b442eece65ce664c24a2733e9ecabd521348aa2576`。
+新增 `demo-december-debug-call-budget-v1@2`，在既有相同 DTO 欄位綁定新 PM Reference／SHA
+與 ceiling=26；prior 仍為8，不將20重設為新 prior。Native 驗證歷史 Target04～07 四個原
+@1 Anchor，故保留完整20占用，第一個新 Target 為23／26，第二個為26／26。
+不同版本的 Anchor 必須各自對應其原授權 Reference／SHA／Grant／Source；舊 Grant 不得升額。
+
+第一個新 Target 為 `dec17-rca-demo-20261130-08`，固定 External Root 為既有 integration
+root 加 `-target08`。獨立 Grant namespace 維持 `SPECLEAD-DECEMBER-DEBUG/<exact-target>/`。
+精確五檔版本為 demo.py @6、generation-demo.json @6、offline_ports.py @3、
+test_offline_integration.py @4、knowledge-demo.CANDIDATE.NOT_APPROVED.yaml @1。
+後兩個測試／Mock Port revision 僅對齊新 Claims-first fixture／Profile，不改正式 Knowledge。
+
+預留第二個新 identity `dec17-rca-demo-20261130-09` 僅供有界 Budget 計算；目前 Native
+External Scope／Root 未開放，必須在第一個失敗、確認無 Validated RCA、完成必要修正與
+Human Grant／Admission 後另行 preparation。不得由剩餘 Budget 推導 Dispatch 權限。
+第一份 Validated RCA 後立即停止；期限維持2026-12-17 23:59 UTC+8，No Retry／Paid Billing。

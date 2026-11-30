@@ -224,6 +224,9 @@ def parse_structured_output(
         else:
             raise StructuredOutputError("structured output must be JSON or an object")
         _secret_tree(value, config.bounds.maximum_text_bytes)
+        if config.version == "3.0":
+            from .claims_first import compose
+            value = compose(value, source)
         data = _object(value, {
             "schema_identity", "schema_version", "contract_version", "summary", "summary_claim_ids",
             "severity_assessment", "severity_claim_ids", "diagnostic_conclusion", "hypotheses",

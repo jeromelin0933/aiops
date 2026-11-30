@@ -1293,3 +1293,46 @@ Prompt @4在原Catalog／Projection上精簡明示既有規則：Observed Fact�
 GenerationFailure新增可選ValidationFailureEvidence，含closed rule_code／field_path、觀測structured-response SHA、已驗證InvocationMetadata。Rule／Path只由可信本地Guard產生；未知Guard保留generic fallback，其他Failure Class不得誤標Grounding。Validation Evidence與Parser Evidence語意分離。deterministic failure保留原response.boundary_evidence，不推論HTTP Status、Model Identity或缺少Usage；不保存Raw Prompt／Response、Claim值或任意Exception Message。
 
 沿用既有Failure Store／SQLite payload，不變更DDL。validation_evidence=None時Encoding／Semantic Digest省略該欄；歷史Decode補None，不回寫舊Row。原Failure Class、Retry Safety及Same-Try Eligibility不變。新Prompt static commitment由Native canonical helper計算，與實際動態Request SHA區分；新Config Commitment與External SHA依實際位元計算，待Human新Source Acceptance後才可正式綁定。
+# Claims-first 生成契約（2026-11-30，新增版本；歷史契約不變）
+
+授權：PM Decision — Claims-first RCA Simplification，SHA-256
+`dac222e6c87170657e0ce415dc439adc5aab7eccb213f55ddafbdbe46bd89f6c`。
+
+Provider Result Contract 新增 `spec015-rca-claims-first-v1@1`；Generation
+Config format `3.0`、Profile `demo-google-gemini35-flash-lite-generation-profile-v1@6`、
+Prompt `spec016-rca-prompt-v1@5`、Configuration revision `6` 精確綁定此行為。
+它與持久化 Native Result `spec015-rca-result-v1@1` 分離，後者的欄位、Schema、
+Encoding、Digest 與 Candidate A／D／E Public Interfaces 不變。這不是舊 Response 修補。
+
+Provider 提交 Claims、必要引用、結論、排序的 hypothesis claim IDs、guidance claim IDs
+與 limitations。不得生成 summary、severity_assessment、hypothesis statement／reasoning_summary
+或 guidance description。Native 在檢查 ID、類別、支持／反證與 lineage 後，按明確選定的
+Claim ID 順序，以 `; ` 串接文字。Observed Fact 的 Provider text 必須為 null，Native 僅從
+已准入 Evidence catalog 的選定 reference 取得 canonical fact text；不得新增、刪除或改寫事實。
+Hypothesis rank 依陣列順序產生；Evidence／Knowledge sets 為所覆蓋 Claims 的穩定聯集。
+Hypothesis grade 為其 inference grades 最低值；只有 observation 時為 LOW。Guidance source
+依同質 guidance claims 推導，混合 authority 拒絕。Completeness／Knowledge Gap 來自准入 projection。
+
+| Guard 類別 | 決策 | 替代保障 |
+|---|---|---|
+| 五種展示文字逐字相等 | DERIVE | 模型不提交展示文字；Native 確定性組成後仍檢查完整 coverage |
+| Observed Fact 重複文字 | DERIVE | 單一合法 Evidence Reference；canonical text／commitment 由既有權威產生並核驗 |
+| Hypothesis rank／重複 Reference sets／guidance source | DERIVE | Claim IDs、類別及引用先驗證；不補造 Claim 或 Evidence |
+| Reference／Snapshot／SOP Authority／Ground Truth isolation | KEEP | 原有 public authority／完整最終驗證與 fail-closed persistence |
+| certainty substring | SIMPLIFY | 僅新版移除明確否定與雙引號引用中的詞彙提及；其餘既有 certainty／confirmed root cause 主張拒絕；不是一般自然語言真偽證明器 |
+| MOST_SUPPORTED 結論強度 | KEEP／SIMPLIFY（新版） | Rank 1 必須包含非 LOW inference，推導 grade 嚴格高於所有其他假說；同 grade 無可驗證優勢時須用 INCONCLUSIVE；不要求較低名次彼此 grade 不同，不自動重排或提升 grade；不產生 IDENTIFIED 因果權威 |
+| INCONCLUSIVE | SIMPLIFY | 合法結論；新版要求非空 limitations 揭露不確定性，不強制所有結論為 INCONCLUSIVE |
+| Array／Numeric／Text Bounds、secret isolation | KEEP | Wire subset 之外完整 Local DTO、Parser 與資源限制仍適用 |
+
+任何非法 Claim／Reference、缺失必要 coverage、支持與反證重疊、虛構 Knowledge 或 SOP
+authority 均整份拒絕，不丟棄、不自動補齊。NO_MATCH 保持 Knowledge Gap，禁止 SOP-backed
+guidance。MATCH 仍須通過既有 chunk applicability／provenance／SOP eligibility 驗證。
+Provider schema、Prompt 與 Config commitment 各自依 canonical serialization 計算。
+歷史 Profile @1～@5、Prompt @1～@4、Failure diagnostics／retry safety 與 replay 不變。
+
+最終 Calibration 修正：僅新版 MOST_SUPPORTED 比較全部競爭假說，而非只比較 Rank 2。
+較強競爭者使用封閉診斷 `MOST_SUPPORTED_TOP_NOT_STRONGEST`；同級競爭者沿用
+`MOST_SUPPORTED_TIED_TOP`，Field Path 均為 `hypotheses[].evidential_support`。
+新增 allowlist code 不改變歷史 Failure DTO／Encoding／Digest 或 Store Schema。
+MEDIUM/HIGH 或 MEDIUM/MEDIUM 等無唯一優勢組合可合法 INCONCLUSIVE；單一非 LOW
+假說或 HIGH/MEDIUM/MEDIUM 等 Rank 1 唯一較強組合可合法 MOST_SUPPORTED。

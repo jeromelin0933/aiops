@@ -419,6 +419,7 @@ VALIDATION_RULE_FIELDS = {
     "MOST_SUPPORTED_INFERENCE_REQUIRED": frozenset({"diagnostic_conclusion"}),
     "MOST_SUPPORTED_TOP_LOW": frozenset({"hypotheses[].evidential_support"}),
     "MOST_SUPPORTED_TIED_TOP": frozenset({"hypotheses[].evidential_support"}),
+    "MOST_SUPPORTED_TOP_NOT_STRONGEST": frozenset({"hypotheses[].evidential_support"}),
 }
 
 

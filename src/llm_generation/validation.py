@@ -164,6 +164,9 @@ def _calibration(
 ) -> None:
     """Admit identified causality only through exact D-generated proof and coverage."""
 
+    if config.version == "3.0":
+        _claims_first_calibration(content)
+        return
     inference = tuple(item for item in content.claims if item.category is ClaimCategory.ANALYTICAL_INFERENCE)
     for claim in inference:
         if any(term in claim.text.lower() for term in (
@@ -480,7 +483,7 @@ def validate_generation_result(
         _reject(FailureClass.INVALID_INPUT, "result contains forbidden evaluation context")
     source = content.input
     if (source.pin != config.pin or content.contract_version != source.pin.result_schema.version
-            or (content.contract_version == "1" and config.version != "1.0")
+            or (content.contract_version == "1" and config.version not in ("1.0", "3.0"))
             or (content.contract_version == "2" and config.version != "2.0")):
         _reject(FailureClass.RESULT_SCHEMA, "result contract or configuration pin differs")
     if len(content.hypotheses) > config.bounds.maximum_hypotheses or len(content.claims) > config.bounds.maximum_claims:
@@ -520,3 +523,68 @@ def validate_generation_result(
     except (TypeError, ValueError) as exc:
         raise GenerationValidationError(FailureClass.RESULT_SCHEMA, "result cannot be losslessly projected") from exc
     return admitted
+
+
+def _claims_first_calibration(content):
+    """New generation contract only; historical lexical/calibration unchanged.
+
+    Quoted mentions and explicit negations are not causal assertions. Positive
+    unsupported certainty remains fail-closed. No causal proof is created here.
+    """
+    import re
+    claims = {c.claim_id:c for c in content.claims}
+    for hypothesis in content.hypotheses:
+        covered = [claims[i] for i in hypothesis.claim_ids]
+        inference = [c for c in covered if c.category is ClaimCategory.ANALYTICAL_INFERENCE]
+        grade = min((c.evidential_support for c in inference),
+            key=lambda x:['LOW','MEDIUM','HIGH'].index(x.value)) if inference else EvidentialSupport.LOW
+        support = set().union(*(c.supporting_evidence_ids for c in covered))
+        contradiction = set().union(*(c.contradicting_evidence_ids for c in covered))
+        knowledge = set().union(*(c.knowledge_reference_ids for c in covered))
+        if (hypothesis.evidential_support is not grade or support & contradiction
+                or set(hypothesis.supporting_evidence_ids) != support
+                or set(hypothesis.contradicting_evidence_ids) != contradiction
+                or set(hypothesis.knowledge_reference_ids) != knowledge):
+            _reject(FailureClass.GROUNDING,'derived hypothesis facts differ from claims')
+    if any(c.category is ClaimCategory.OBSERVED_FACT and c.contradicting_evidence_ids for c in content.claims):
+        _reject(FailureClass.GROUNDING,'observed fact has contradictory evidence')
+    if content.diagnostic_conclusion is DiagnosticConclusion.INCONCLUSIVE and not content.limitations:
+        _reject(FailureClass.GROUNDING,'inconclusive requires uncertainty disclosure')
+    for claim in content.claims:
+        if claim.category is not ClaimCategory.ANALYTICAL_INFERENCE:
+            continue
+        def quotation(match):
+            # A labelled mention is not an assertion. Merely surrounding a
+            # causal assertion with quotes must NOT exempt it from validation.
+            left, right = claim.text[:match.start()], claim.text[match.end():]
+            mention = (re.search(r'\b(?:phrase|word|term|label|quotation|quote)\s*$',left,re.I)
+                or re.match(r'\s+(?:is|as)\s+(?:a\s+)?(?:label|phrase|word|term)\b',right,re.I)
+                or re.search(r'(?:詞彙|字串|用語|引用)\s*$',left))
+            return '' if mention else match.group()[1:-1]
+        text = re.sub(r'"[^"\n]*"|“[^”\n]*”|「[^」\n]*」', quotation, claim.text)
+        # Remove only explicit negations of the assertion, not arbitrary "not"
+        # elsewhere in the sentence. A separate positive assertion still fails.
+        certainty = r"(?:definitely|certainly|proven root cause|confirmed root cause)"
+        text = re.sub(r"\b(?:not|never|cannot)\s+(?:be\s+)?" + certainty + r"\b", '', text, flags=re.I)
+        text = re.sub(r"\b(?:a\s+)?(?:proven|confirmed) root cause (?:has not been|is not) (?:established|confirmed|identified)\b", '', text, flags=re.I)
+        text = re.sub(r"(?:未|不|無法)(?:被)?(?:證實|確認|必然|已證實)", '', text)
+        for sentence in re.split(r'[.!?;。；\n]', text):
+            assertion = re.search(r"\b" + certainty + r"\b|必然|已證實", sentence, re.I)
+            if assertion:
+                _reject(FailureClass.GROUNDING, "unsupported causal certainty",rule_code="UNSUPPORTED_CERTAINTY",field_path="claims[].text")
+    if content.diagnostic_conclusion is DiagnosticConclusion.IDENTIFIED:
+        _reject(FailureClass.GROUNDING,"identified requires causal proof",rule_code="IDENTIFIED_CONTRACT_VERSION",field_path="diagnostic_conclusion")
+    if content.diagnostic_conclusion is DiagnosticConclusion.MOST_SUPPORTED:
+        by_id = {c.claim_id:c for c in content.claims}
+        top = content.hypotheses[0]
+        inference = [by_id[i] for i in top.claim_ids if by_id[i].category is ClaimCategory.ANALYTICAL_INFERENCE]
+        if not inference or top.evidential_support is EvidentialSupport.LOW:
+            _reject(FailureClass.GROUNDING,"most supported needs non-low inference",rule_code="MOST_SUPPORTED_TOP_LOW",field_path="hypotheses[].evidential_support")
+        strength = {EvidentialSupport.LOW:0, EvidentialSupport.MEDIUM:1, EvidentialSupport.HIGH:2}
+        competitors = [strength[h.evidential_support] for h in content.hypotheses[1:]]
+        if any(grade > strength[top.evidential_support] for grade in competitors):
+            _reject(FailureClass.GROUNDING,'most supported top is weaker than a competing hypothesis',
+                rule_code='MOST_SUPPORTED_TOP_NOT_STRONGEST',field_path='hypotheses[].evidential_support')
+        if any(grade == strength[top.evidential_support] for grade in competitors):
+            _reject(FailureClass.GROUNDING,'most supported top has no unique support advantage',
+                rule_code='MOST_SUPPORTED_TIED_TOP',field_path='hypotheses[].evidential_support')

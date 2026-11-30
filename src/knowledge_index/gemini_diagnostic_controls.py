@@ -1328,7 +1328,10 @@ class DecemberDemoFenceReview:
                 deny()
 
 
-DECEMBER_DEBUG_TARGETS = ("dec17-rca-demo-20261128-04", "dec17-rca-demo-20261128-05", "dec17-rca-demo-20261129-06", "dec17-rca-demo-20261129-07")
+DECEMBER_DEBUG_TARGETS = ("dec17-rca-demo-20261128-04", "dec17-rca-demo-20261128-05", "dec17-rca-demo-20261129-06", "dec17-rca-demo-20261129-07", "dec17-rca-demo-20261130-08", "dec17-rca-demo-20261130-09")
+DECEMBER_CLAIMS_BUDGET = "demo-december-debug-call-budget-v1@2"
+DECEMBER_CLAIMS_PM_REFERENCE = "[PRD-004] PM Decision — Claims-first RCA Simplification"
+DECEMBER_CLAIMS_PM_SHA256 = "dac222e6c87170657e0ce415dc439adc5aab7eccb213f55ddafbdbe46bd89f6c"
 DECEMBER_DEBUG_BUDGET = "demo-december-debug-call-budget-v1@1"
 DECEMBER_DEBUG_PM_REFERENCE = "PM Decision — Bounded Autonomous RCA Debugging"
 DECEMBER_DEBUG_PM_SHA256 = "f49e0e54ab2529eae11f53b442eece65ce664c24a2733e9ecabd521348aa2576"
@@ -1372,16 +1375,17 @@ class DecemberDebugCallBudget:
     pm_decision_sha256: str
 
     def matches_record(self, record):
-        if (self.policy_identity != DECEMBER_DEBUG_BUDGET
+        extended = record.campaign_id in DECEMBER_DEBUG_TARGETS[4:]
+        if (self.policy_identity != (DECEMBER_CLAIMS_BUDGET if extended else DECEMBER_DEBUG_BUDGET)
                 or record.campaign_id not in DECEMBER_DEBUG_TARGETS
                 or self.delegated_issuer != record.spec_lead_identity
-                or self.pm_decision_reference != DECEMBER_DEBUG_PM_REFERENCE
-                or self.pm_decision_sha256 != DECEMBER_DEBUG_PM_SHA256
+                or self.pm_decision_reference != (DECEMBER_CLAIMS_PM_REFERENCE if extended else DECEMBER_DEBUG_PM_REFERENCE)
+                or self.pm_decision_sha256 != (DECEMBER_CLAIMS_PM_SHA256 if extended else DECEMBER_DEBUG_PM_SHA256)
                 or not _debug_grant_matches(record.campaign_id, record.pm_approval_reference)
                 or type(self.baseline_ledger_sha256) is not str
                 or not re.fullmatch(r"[0-9a-f]{64}", self.baseline_ledger_sha256)
                 or any(type(v) is not int for v in (self.prior_occupancy, self.cumulative_ceiling, self.target_allocation))
-                or (self.prior_occupancy, self.cumulative_ceiling, self.target_allocation) != (8, 20, 3)
+                or (self.prior_occupancy, self.cumulative_ceiling, self.target_allocation) != ((8, 26, 3) if extended else (8, 20, 3))
                 or record.purpose != "CONTROLLED_PROVIDER_DIAGNOSTIC"
                 or record.input_kind != "query" or record.bounds_basis != DEMO_QUERY_RISK_BASIS
                 or record.december_demo_fence_review is None
@@ -1892,6 +1896,8 @@ DECEMBER_TARGET06_EXTERNAL_VERSIONS = dict(DECEMBER_TARGET05_EXTERNAL_VERSIONS,
 DECEMBER_TARGET07_EXTERNAL_ROOT = Path(r"C:\Users\vincent\AppData\Local\Temp\aiops-s2-cd-integration-20261120-yfgzsinh-target07")
 DECEMBER_TARGET07_EXTERNAL_VERSIONS = dict(DECEMBER_TARGET06_EXTERNAL_VERSIONS,
     **{"demo.py": "5", "generation-demo.json": "5", "test_offline_integration.py": "3"})
+DECEMBER_TARGET08_EXTERNAL_ROOT = Path(str(DECEMBER_EXTERNAL_ROOT) + "-target08")
+DECEMBER_TARGET08_EXTERNAL_VERSIONS = dict(DECEMBER_TARGET07_EXTERNAL_VERSIONS, **{"demo.py":"6", "generation-demo.json":"6", "test_offline_integration.py":"4", "offline_ports.py":"3"})
 DECEMBER_TARGET07_PM_SHA256 = "01507cf6b336960d8ef9c6bf55785a664b5c1778baef0fc2c33476d236892269"
 DECEMBER_EXTERNAL_NAMES = frozenset({"demo.py", "offline_ports.py", "test_offline_integration.py",
     "generation-demo.json", "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml"})
@@ -1901,6 +1907,10 @@ DECEMBER_OPERATION_SCOPES = tuple(sorted(("INCIDENT_EVIDENCE_FIXTURE", "C_RETRIE
 
 def december_external_root(run_id: str) -> Path:
     """Fixed roots only; selection is not admission or caller path authority."""
+    if run_id == DECEMBER_DEBUG_TARGETS[4]:
+        return DECEMBER_TARGET08_EXTERNAL_ROOT
+    if run_id == DECEMBER_DEBUG_TARGETS[5]:
+        raise DiagnosticDenied("second claims-first target requires reviewed corrective preparation")
     if run_id == DECEMBER_DEBUG_TARGETS[3]:
         return DECEMBER_TARGET07_EXTERNAL_ROOT
     if run_id == DECEMBER_DEBUG_TARGETS[2]:
@@ -1983,7 +1993,7 @@ class DecemberDemoExecutionScope:
                 or self.accepted_by != record.spec_lead_identity
                 or self.generation_model != "gemini-3.5-flash-lite"
                 or self.generation_profile != "demo-google-gemini35-flash-lite-generation-profile-v1"
-                or self.generation_profile_version not in ("1", "2", "3", "4", "5") or self.generation_api != "v1beta"
+                or self.generation_profile_version not in ("1", "2", "3", "4", "5", "6") or self.generation_api != "v1beta"
                 or self.operation_scopes != DECEMBER_OPERATION_SCOPES
                 or self.physical_call_allocation != (1, 1, 1)
                 or any(type(v) is not int for v in self.physical_call_allocation)
@@ -2014,15 +2024,15 @@ class DecemberDemoExecutionScope:
             budget.matches_record(record)
             if (self.run_id != record.campaign_id or self.grant_reference != record.pm_approval_reference
                     or self.issuer_identity != budget.delegated_issuer
-                    or self.generation_profile_version not in ("2", "3", "4", "5")
+                    or self.generation_profile_version not in ("2", "3", "4", "5", "6")
                     or self.physical_call_allocation != (1, 1, 1)):
                 raise DiagnosticDenied("December delegated target grant binding mismatch")
         expected = {str(december_external_root(self.run_id) / name) for name in DECEMBER_EXTERNAL_NAMES}
         if (len(self.external_files) != len(expected)
                 or {v.path for v in self.external_files} != expected
                 or any(type(v) is not ExternalDemoCommitment
-                       or v.version not in ((self.generation_profile_version,) if self.generation_profile_version in ("3", "4", "5")
-                           and Path(v.path).name in ("demo.py", "generation-demo.json") else (("3",) if self.generation_profile_version == "5" and Path(v.path).name == "test_offline_integration.py" else ("1", "2")))
+                       or v.version not in ((self.generation_profile_version,) if self.generation_profile_version in ("3", "4", "5", "6")
+                           and Path(v.path).name in ("demo.py", "generation-demo.json") else (("4",) if self.generation_profile_version == "6" and Path(v.path).name == "test_offline_integration.py" else (("3",) if self.generation_profile_version == "5" and Path(v.path).name == "test_offline_integration.py" else (("3",) if self.generation_profile_version == "6" and Path(v.path).name == "offline_ports.py" else ("1", "2")))))
                        or not re.fullmatch(r"[0-9a-f]{64}", v.sha256) for v in self.external_files)):
             raise DiagnosticDenied("December external source/config acceptance mismatch")
         # @3 is the separately accepted Target05 wire adjustment, never a
@@ -2050,6 +2060,14 @@ class DecemberDemoExecutionScope:
                                and v.sha256 != DECEMBER_TARGET05_KNOWLEDGE_SHA256)
                            for v in self.external_files)):
                 raise DiagnosticDenied("December @5 requires exact Target07/config acceptance")
+
+        if self.generation_profile_version == "6" or self.run_id in DECEMBER_DEBUG_TARGETS[4:]:
+            if (budget is None or self.run_id != DECEMBER_DEBUG_TARGETS[4] or self.generation_profile_version != "6"
+                    or budget.policy_identity != DECEMBER_CLAIMS_BUDGET
+                    or any(v.version != DECEMBER_TARGET08_EXTERNAL_VERSIONS[Path(v.path).name]
+                           or (Path(v.path).name == "knowledge-demo.CANDIDATE.NOT_APPROVED.yaml"
+                               and v.sha256 != DECEMBER_TARGET05_KNOWLEDGE_SHA256) for v in self.external_files)):
+                raise DiagnosticDenied("Claims-first requires exact Target08/config acceptance; second target not released")
 
 
 _DEMO_QUERY_SAFETY_SCHEMA = dict(_DEMO_COUNTING_SAFETY_SCHEMA,
@@ -3744,7 +3762,7 @@ def _december_debug_baseline(db):
 
 def _debug_reservation_binding(record, request_id):
     budget = record.december_debug_call_budget
-    return dict(policy_identity=DECEMBER_DEBUG_BUDGET, campaign_id=record.campaign_id,
+    return dict(policy_identity=budget.policy_identity, campaign_id=record.campaign_id,
                 request_id=request_id, grant_reference=record.pm_approval_reference,
                 source_revision=record.source_revision, authorization_sha256=authorization_record_digest(record),
                 pm_decision_reference=budget.pm_decision_reference, pm_decision_sha256=budget.pm_decision_sha256,
@@ -3759,11 +3777,12 @@ def _check_debug_anchor(record, request_id, raw, *, campaign=None):
     campaign = record.campaign_id if campaign is None else campaign
     if type(value) is not dict or set(value) != set(expected):
         raise DiagnosticDenied("December debug reservation binding fields mismatch")
+    extended = campaign in DECEMBER_DEBUG_TARGETS[4:]
     if (value["campaign_id"] != campaign or value["request_id"] != request_id
             or not _debug_grant_matches(value["campaign_id"], value["grant_reference"])
-            or value["pm_decision_reference"] != DECEMBER_DEBUG_PM_REFERENCE
-            or value["pm_decision_sha256"] != DECEMBER_DEBUG_PM_SHA256
-            or value["policy_identity"] != DECEMBER_DEBUG_BUDGET
+            or value["pm_decision_reference"] != (DECEMBER_CLAIMS_PM_REFERENCE if extended else DECEMBER_DEBUG_PM_REFERENCE)
+            or value["pm_decision_sha256"] != (DECEMBER_CLAIMS_PM_SHA256 if extended else DECEMBER_DEBUG_PM_SHA256)
+            or value["policy_identity"] != (DECEMBER_CLAIMS_BUDGET if extended else DECEMBER_DEBUG_BUDGET)
             or value["baseline_ledger_sha256"] != record.december_debug_call_budget.baseline_ledger_sha256
             or value["physical_call_allocation"] != [1, 1, 1]
             or any(type(v) is not int for v in value["physical_call_allocation"])
@@ -3799,6 +3818,10 @@ def _check_december_debug_budget(db, record, *, pending):
         raise DiagnosticDenied("Target06 requires preserved Target04 and Target05 allocations")
     if record.campaign_id == DECEMBER_DEBUG_TARGETS[3] and not set(DECEMBER_DEBUG_TARGETS[:3]) <= set(campaigns):
         raise DiagnosticDenied("Target07 requires preserved Target04/05/06 allocations")
+    if record.campaign_id in DECEMBER_DEBUG_TARGETS[4:]:
+        required = DECEMBER_DEBUG_TARGETS[:DECEMBER_DEBUG_TARGETS.index(record.campaign_id)]
+        if not set(required) <= set(campaigns):
+            raise DiagnosticDenied("Claims-first extension requires all historical allocation anchors")
     if len(campaigns) != len(set(campaigns)):
         raise DiagnosticDenied("December debug duplicate allocation", code="DUPLICATE_ATTEMPT")
     for campaign, request_id, _, _, raw in anchors:
