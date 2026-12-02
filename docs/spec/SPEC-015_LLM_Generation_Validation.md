@@ -1336,3 +1336,18 @@ Provider schema、Prompt 與 Config commitment 各自依 canonical serialization
 新增 allowlist code 不改變歷史 Failure DTO／Encoding／Digest 或 Store Schema。
 MEDIUM/HIGH 或 MEDIUM/MEDIUM 等無唯一優勢組合可合法 INCONCLUSIVE；單一非 LOW
 假說或 HIGH/MEDIUM/MEDIUM 等 Rank 1 唯一較強組合可合法 MOST_SUPPORTED。
+# PRD-004 SOP-backed 離線輸入契約補充（2026-12-02）
+
+Profile `demo-google-gemini35-flash-lite-generation-profile-v1@7`、Prompt
+`spec016-rca-prompt-v1@6`、Configuration Revision 7（Format 3.0）為尚未授予 Live Scope
+的獨立候選版本。Claims-first Provider Contract `spec015-rca-claims-first-v1@1`、Native
+Result `spec015-rca-result-v1@1`、Schema、Grounding、Bounds、Retry Safety 均不變。
+歷史 Profile @6／Prompt @5／Config 6 的投影與 Prompt bytes 維持不變。
+
+僅新版 Profile 的 canonical Knowledge Projection 增加 `knowledge_reference_catalog`，
+由既有 Public Snapshot／Provenance 產生完整 `KnowledgeReference` 欄位及
+`sop_backed_eligible`，避免要求模型猜測 metadata／corpus／build／index commitments。
+Catalog 不是新增知識授權；模型引用仍須逐欄符合實際 included chunk、Snapshot Lineage
+及原 SOP eligibility 驗證。截斷或不具合法 Authority 的 chunk 不得因 catalog 而取得資格。
+Prompt 明示 applicable guidance 不是 incident cause 的證明。NO_MATCH／MODEL_SUGGESTED
+與既有 Claims-first deterministic composition 保留，禁止 Host 修補非法模型輸出。

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 import json
 import sqlite3
 from typing import Iterator, Mapping
@@ -749,15 +750,24 @@ class _IncidentStoreTransaction:
 class SqliteIncidentStore:
     """Read API plus a package-private atomic unit-of-work boundary."""
 
-    def __init__(self, database_path: str = DEFAULT_DATABASE_PATH) -> None:
+    def __init__(self, database_path: str = DEFAULT_DATABASE_PATH, *, read_only: bool = False) -> None:
         if not isinstance(database_path, str) or not database_path:
             raise ValueError("database_path must be a non-empty string")
         self.database_path = database_path
+        if type(read_only) is not bool:
+            raise TypeError("read_only must be boolean")
+        self._read_only = read_only
         self._closed = False
         connection: sqlite3.Connection | None = None
         try:
             connection = self._open_connection()
-            self._initialize_or_validate_schema(connection)
+            if read_only:
+                if self._table_names(connection) != _EXPECTED_TABLES:
+                    raise _domain_error(IncidentErrorCode.INCIDENT_STORE_INTEGRITY_FAILURE,
+                                        "read-only Incident Store requires the complete current schema")
+                self._validate_read_authority(connection)
+            else:
+                self._initialize_or_validate_schema(connection)
         except IncidentDomainError:
             raise
         except sqlite3.Error as exc:
@@ -776,7 +786,11 @@ class SqliteIncidentStore:
         self.close()
 
     def _open_connection(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database_path, isolation_level=None)
+        connection = (sqlite3.connect(Path(self.database_path).resolve(strict=True).as_uri() + "?mode=ro",
+                                     uri=True, isolation_level=None)
+                      if self._read_only else sqlite3.connect(self.database_path, isolation_level=None))
+        if self._read_only:
+            connection.execute("PRAGMA query_only=ON")
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute(f"PRAGMA busy_timeout = {_BUSY_TIMEOUT_MS}")

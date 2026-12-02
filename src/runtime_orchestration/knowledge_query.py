@@ -87,3 +87,31 @@ def bind_evidence_query(request: RetrievalOperationRequest, incident_id: str,
     elif prior.status is not KnowledgeReadStatus.NOT_FOUND:
         raise ValueError("public Knowledge operation requires repair")
     return mapped
+
+
+POSITIVE_MAPPING_VERSION = 'incident-evidence-operational-scope-query-v1@1'
+
+
+def query_from_scoped_evidence(incident_id: str, snapshot: EvidenceSnapshot, *,
+                              context_reference: str, scope_filters: tuple) -> CanonicalKnowledgeQuery:
+    """Pure versioned query composition, NOT a Grant or new live admission.
+
+    Scopes must come from independently governed operational context, never
+    predicted cause, similarity, scenario IDs or a retrieved answer. A future
+    protected grant must bind this exact context/query before any dispatch.
+    Existing negative-only protected entry remains closed to this query.
+    """
+    from knowledge_index.contracts import QueryFilter
+    required={'component_service_scope','dependency_role_scope','operational_domain','problem_failure_class'}
+    if (not isinstance(context_reference,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}',context_reference)
+            or _EXCLUDED.search(context_reference) or type(scope_filters) is not tuple
+            or any(type(f) is not QueryFilter for f in scope_filters)
+            or len(scope_filters)!=4 or {f.key for f in scope_filters}!=required
+            or any(not _NAME.fullmatch(f.value) or _EXCLUDED.search(f.value) for f in scope_filters)):
+        raise ValueError('exact non-secret independently governed operational context required')
+    base=query_from_evidence(incident_id,snapshot)
+    filters=tuple(sorted(scope_filters,key=lambda f:f.key))
+    payload=dict(mapping=POSITIVE_MAPPING_VERSION,evidence_query=base.text,
+        evidence_snapshot_id=snapshot.snapshot_id,context_reference=context_reference,
+        operational_scope={f.key:f.value for f in filters})
+    return CanonicalKnowledgeQuery('1.0','1.0',json.dumps(payload,sort_keys=True,separators=(',',':'),ensure_ascii=True),filters)

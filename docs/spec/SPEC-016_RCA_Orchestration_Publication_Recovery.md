@@ -952,3 +952,16 @@ Target08 仍須新 Source Human Checkpoint、獨立 Grant、External Acceptance�
 Human Protected Publication 與當下 Native Admission。使用既有 Module Import Native Entry，
 不新增 Runner／Publisher。NO_MATCH 成功僅能聲稱 Synthetic Evidence-grounded RCA，
 不可聲稱 SOP-backed 或 Formal Current RCA。第一份成功立即停止本輪除錯，剩餘額度不得轉用。
+# PRD-004 Product Integration／Positive Scope 離線準備（2026-12-02）
+
+Dashboard 消費既有 Candidate D／Candidate A／Incident Public Reads；Native Artifact、
+Current／Version／History／Provenance DTO 與未來 Presentation DTO 應明確區分。
+此補充不新增 HTTP API、RCA Authority、Ledger 或 Publication 機制。
+
+SOP-backed 離線 Composition 使用 SPEC-014 獨立 Operational Context Query 與 SPEC-015
+Profile @7 的完整 Knowledge Reference Catalog。正式執行仍需新的 Source Checkpoint、
+Positive Knowledge／Chunk Generation Outbound Grant、精確 Query／Policy／Build Binding、
+External Acceptance、Protected Publication 與當下 Native Admission；不得沿用 Target08
+的 Evidence-only Grant 或自動消耗剩餘三次額度。現有 Protected Entry 保持封閉。
+離線 Mock MATCH／D Validation／A Artifact／E Publication 成功不等同 Real SOP-backed RCA。
+Target08 歷史 Result／HTML／Workspace 與已接受的 Public Reads 證據保留不變。

@@ -156,6 +156,7 @@ def canonical_evidence_projection(snapshot: EvidenceSnapshot) -> str:
 
 def canonical_knowledge_projection(
     snapshot: KnowledgeSnapshotEnvelope, provenance: KnowledgeProvenanceProjection,
+    *, reference_catalog: bool = False,
 ) -> str:
     """Render included public chunks with exact public governance provenance."""
     if (not isinstance(snapshot, KnowledgeSnapshotEnvelope)
@@ -197,6 +198,18 @@ def canonical_knowledge_projection(
         "resolution": snapshot.resolution.value,
         "knowledge_gap": snapshot.knowledge_gap,
         "chunks": chunks,
+        **({"knowledge_reference_catalog": [dict(
+            reference=dict(reference_id=f"k{index+1}",knowledge_snapshot_id=snapshot.snapshot_key.value,
+                snapshot_commitment=snapshot.snapshot_commitment,corpus_id=provenance.corpus_identity,
+                build_id=provenance.frozen_build_identity,index_id=provenance.index_schema_identity,
+                document_id=chunk.document_identity,document_version=chunk.document_version_identity,
+                section_id=chunk.section_identity,chunk_id=chunk.chunk_identity,
+                content_commitment=chunk.content_commitment,metadata_commitment=chunk.metadata_commitment),
+            sop_backed_eligible=bool(fact.sop_backed_eligible and chunk.sop_backed_eligible
+                and fact.guidance_authority == 'SOP_BACKED_ELIGIBLE'
+                and chunk.knowledge_type in ('SOP','RUNBOOK') and not chunk.content_truncated))
+            for index,(chunk,fact) in enumerate(zip(snapshot.chunks,included))]}
+          if reference_catalog else {}),
     }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     safe_text(rendered, "admitted Knowledge projection", 32768)
     if _FORBIDDEN_CONTEXT.search(rendered):
@@ -223,7 +236,7 @@ def _grounding_reference_catalog(source: GenerationInput) -> list[dict]:
 
 def prompt_contract_commitment(config: GenerationConfig) -> str:
     """Static Prompt contract SHA, distinct from an actual request/body SHA."""
-    if config.pin.profile.identity != "demo-google-gemini35-flash-lite-generation-profile-v1" or config.pin.profile.version not in ("4", "5", "6"):
+    if config.pin.profile.identity != "demo-google-gemini35-flash-lite-generation-profile-v1" or config.pin.profile.version not in ("4", "5", "6", "7"):
         raise ValueError("versioned December contract prompt required")
     from .claims_first import prompt_rules
     rules = prompt_rules(config) if config.version == "3.0" else prompt_contract_rules_v2(config) if config.pin.profile.version == "5" else prompt_contract_rules_v1(config)
@@ -250,7 +263,7 @@ def render_prompt(source: GenerationInput, config: GenerationConfig) -> str:
         "knowledge": source.knowledge_projection,
         **({"grounding_reference_catalog": _grounding_reference_catalog(source)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
-           and source.pin.profile.version in ("2", "3", "4", "5", "6") else {}),
+           and source.pin.profile.version in ("2", "3", "4", "5", "6", "7") else {}),
         **({"local_contract_rules": prompt_contract_rules_v1(config)}
            if source.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
            and source.pin.profile.version == "4" else {}),
@@ -465,6 +478,8 @@ class GenerationService:
             evidence_projection = canonical_evidence_projection(snapshot)
             knowledge_projection = canonical_knowledge_projection(
                 knowledge_read.value, provenance_read.value,
+                reference_catalog=(config.pin.profile.identity == 'demo-google-gemini35-flash-lite-generation-profile-v1'
+                                   and config.pin.profile.version == '7'),
             )
         except (ValueError, KeyError, TypeError):
             return FailureClass.INVALID_INPUT

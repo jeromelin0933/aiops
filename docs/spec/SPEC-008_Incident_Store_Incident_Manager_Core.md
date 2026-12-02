@@ -1145,3 +1145,11 @@ Human提供的Candidate-A／B／C integrated develop full regression為`1669 pas
 - [x] Required test layers完整且未以固定數量取代coverage。
 - [x] SPEC-008 v1.1 implementation及PM Final Review已完成；此歷史evidence不宣稱v1.2 RCA integration capability已實作。
 - [x] Incident-domain failure disposition closed mapping已由PM Review確認。
+
+### PRD-004／PRD-005 唯讀消費補充（2026-12-02）
+
+`SqliteIncidentStore(database_path, *, read_only=True)` 僅開啟既存、完整且符合目前版本的
+Incident Store，以 SQLite `mode=ro`／`query_only` 執行既有 Public Reads；不建立檔案、
+不初始化、不 migration。缺失檔案或舊版／不完整 Authority 必須拒絕，不以空結果掩蓋。
+原本預設建構與寫入契約維持不變。Dashboard 透過 `get_rca_relationship` 等 Public Read
+取得 Incident／RCA 關聯，不依賴私有資料表或建立另一套 RCA Authority。

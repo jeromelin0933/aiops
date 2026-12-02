@@ -1886,3 +1886,19 @@ test_offline_integration.py @4、knowledge-demo.CANDIDATE.NOT_APPROVED.yaml @1�
 External Scope／Root 未開放，必須在第一個失敗、確認無 Validated RCA、完成必要修正與
 Human Grant／Admission 後另行 preparation。不得由剩餘 Budget 推導 Dispatch 權限。
 第一份 Validated RCA 後立即停止；期限維持2026-12-17 23:59 UTC+8，No Retry／Paid Billing。
+# PRD-004 Positive Knowledge 離線準備補充（2026-12-02）
+
+新增純組合函式 `query_from_scoped_evidence`，Mapping
+`incident-evidence-operational-scope-query-v1@1`。沿用 Public Evidence Snapshot 的觀測事實，
+另精確綁定獨立治理的 context reference 與四個 applicability filters：
+`component_service_scope`、`dependency_role_scope`、`operational_domain`、`problem_failure_class`。
+Context 不可由預測根因、scenario／oracle、similarity 或檢索答案反推；此函式不授予權限，
+亦不取代正式 Query／Source／Grant／Outbound Admission。原 Evidence-only mapping 不變。
+
+既有 Active Build 可重用，但 similarity 不授予 SOP Authority。SOP_BACKED 仍要求 included、
+applicable、approved、active、production-eligible、具 Guidance Authority 且獲准 Outbound
+的 SOP／RUNBOOK chunks。現有 Corpus 的 Embedding-only Outbound 批准不能作為 Generation
+Outbound 批准；正式 Positive Scope 必須另綁定允許的 chunks、分類及使用目的。
+不得將舊模型的 thresholds 或 Negative-only policy 當成已驗證的 Gemini Embedding 2
+Positive policy。現行 December Protected Entry／固定 Query／Negative-only 限制維持；
+本次離線準備不開放 Target09、不占用剩餘額度、不重建 Corpus／Index／Active Build。

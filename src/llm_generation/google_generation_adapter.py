@@ -26,6 +26,7 @@ GEMINI35_WIRE_PROFILE_VERSION = "3"
 GEMINI35_CONTRACT_PROFILE_VERSION = "4"
 GEMINI35_GROUNDING_PROFILE_VERSION = "5"
 GEMINI35_CLAIMS_PROFILE_VERSION = "6"
+GEMINI35_KNOWLEDGE_CATALOG_PROFILE_VERSION = "7"
 GEMINI35_SDK = "2.25.0"
 
 
@@ -223,7 +224,7 @@ class GoogleGenerationAdapter:
         self._gemini35 = capability.model == GEMINI35_MODEL
         if self._gemini35:
             if (capability.profile_id != GEMINI35_PROFILE
-                    or profile_version not in (GEMINI35_PROFILE_VERSION, GEMINI35_STRUCTURED_PROFILE_VERSION, GEMINI35_WIRE_PROFILE_VERSION, GEMINI35_CONTRACT_PROFILE_VERSION, GEMINI35_GROUNDING_PROFILE_VERSION, GEMINI35_CLAIMS_PROFILE_VERSION)
+                    or profile_version not in (GEMINI35_PROFILE_VERSION, GEMINI35_STRUCTURED_PROFILE_VERSION, GEMINI35_WIRE_PROFILE_VERSION, GEMINI35_CONTRACT_PROFILE_VERSION, GEMINI35_GROUNDING_PROFILE_VERSION, GEMINI35_CLAIMS_PROFILE_VERSION, GEMINI35_KNOWLEDGE_CATALOG_PROFILE_VERSION)
                     or capability.schema_id != "spec015-rca-result-v1"
                     or capability.schema_version != "1"):
                 raise ValueError("exact Gemini 3.5 profile/version/schema required")
@@ -236,7 +237,7 @@ class GoogleGenerationAdapter:
         elif capability.profile_id == GEMINI35_PROFILE:
             raise ValueError("Gemini 3.5 profile cannot select a legacy model")
         self.capability = capability
-        self._claims_first = self._gemini35 and profile_version == GEMINI35_CLAIMS_PROFILE_VERSION
+        self._claims_first = self._gemini35 and profile_version in (GEMINI35_CLAIMS_PROFILE_VERSION,GEMINI35_KNOWLEDGE_CATALOG_PROFILE_VERSION)
         self._structured_v1 = self._gemini35 and profile_version == GEMINI35_STRUCTURED_PROFILE_VERSION
         self._wire_v1 = self._gemini35 and profile_version in (GEMINI35_WIRE_PROFILE_VERSION, GEMINI35_CONTRACT_PROFILE_VERSION, GEMINI35_GROUNDING_PROFILE_VERSION)
         self._client = client

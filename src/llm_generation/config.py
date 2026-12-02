@@ -96,14 +96,15 @@ class GenerationConfig:
             identity_parts += (self.causal_rule_policy_id, self.causal_rule_policy_version)
         demo_wire = (self.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1"
                      and self.pin.profile.version in ("3", "4", "5"))
-        if self.pin.profile == VersionedIdentity("demo-google-gemini35-flash-lite-generation-profile-v1", "6"):
+        if self.pin.profile.identity == "demo-google-gemini35-flash-lite-generation-profile-v1" and self.pin.profile.version in ('6','7'):
             from hashlib import sha256
             from .claims_first import wire_schema
             from .schema import result_json_schema_v1
             def digest(schema):
                 return sha256(json.dumps(schema, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
             if (self.version != "3.0" or self.pin.provider != "google" or self.pin.model != "gemini-3.5-flash-lite"
-                or self.pin.configuration.version != "6" or self.pin.prompt != VersionedIdentity("spec016-rca-prompt-v1", "5")
+                or self.pin.configuration.version != self.pin.profile.version
+                or self.pin.prompt != VersionedIdentity("spec016-rca-prompt-v1", "5" if self.pin.profile.version=='6' else '6')
                 or self.pin.result_schema != VersionedIdentity("spec015-rca-result-v1", "1")
                 or self.result_schema_commitment != digest(result_json_schema_v1())
                 or self.provider_wire_schema != VersionedIdentity("spec015-rca-claims-first-v1", "1")
@@ -111,7 +112,7 @@ class GenerationConfig:
                 raise GenerationConfigError("Claims-first exact behavior binding mismatch")
             identity_parts += (self.provider_wire_schema, self.provider_wire_schema_commitment)
         elif self.version == "3.0":
-            raise GenerationConfigError("Claims-first configuration requires exact profile 6")
+            raise GenerationConfigError("Claims-first configuration requires an exact admitted profile")
         elif demo_wire:
             from hashlib import sha256
             from .schema import (DEMO_WIRE_SCHEMA_IDENTITY, DEMO_WIRE_SCHEMA_VERSION,
@@ -146,7 +147,8 @@ def parse_generation_config(raw: object) -> GenerationConfig:
     if raw.get("profile") in ({"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "3"},
                               {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "4"},
                               {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "5"},
-                              {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "6"}):
+                              {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "6"},
+                              {"identity": "demo-google-gemini35-flash-lite-generation-profile-v1", "version": "7"}):
         names |= {"provider_wire_schema", "provider_wire_schema_commitment"}
     root = _keys(raw, names, "generation config")
     try:

@@ -41,7 +41,7 @@ def wire_schema():
 
 
 def prompt_rules(config):
-    return dict(provider_contract=IDENTITY + '@' + VERSION, native_result='spec015-rca-result-v1@1',
+    rules = dict(provider_contract=IDENTITY + '@' + VERSION, native_result='spec015-rca-result-v1@1',
         bounds=dict(hypotheses=config.bounds.maximum_hypotheses, claims=config.bounds.maximum_claims,
                     arrays=64, native_text_bytes=4096), rules=[
         'Return exactly the supplied Claims-first schema. Never emit presentation text fields or duplicate keys.',
@@ -54,6 +54,9 @@ def prompt_rules(config):
         'Knowledge Gap/NO_MATCH: no knowledge references or SOP-backed guidance. INCONCLUSIVE is valid when evidence cannot distinguish hypotheses. MOST_SUPPORTED requires a supported non-LOW inference in the top hypothesis, whose derived grade must be strictly stronger than EVERY other hypothesis (LOW < MEDIUM < HIGH). Equal grades provide no machine-verifiable advantage: use INCONCLUSIVE without inflating grades or reordering output to obtain a pass. IDENTIFIED is unavailable without causal proof.',
         'Limitations must disclose uncertainty; do not inflate support grades to obtain a conclusion. No ground truth/evaluation context, secrets, or unapproved SOP content.',
     ])
+    if config.pin.profile.version == '7':
+        rules['rules'].append('Knowledge references must copy the exact reference fields from knowledge_reference_catalog. Only entries marked sop_backed_eligible may support SOP_BACKED guidance. Applicability and source authority do not prove a cause. Do not invent missing provenance or expand the authorized outbound scope.')
+    return rules
 
 
 def compose(value, source):
