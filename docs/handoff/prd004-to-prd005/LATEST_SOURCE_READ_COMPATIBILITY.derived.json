@@ -1,0 +1,62 @@
+{
+    "status":  "PASS",
+    "smoke_count":  1,
+    "purpose":  "Latest Source reading accepted recorded Target08; not a new RCA acceptance/audit",
+    "historical_generation_source":  "1b12ec679e765e72f1d73127e2ab9dec78ab2469",
+    "reader_source":  "81d11f4b9085c7d0c28ddd80209a5d2cbcf89d26",
+    "validated_result_id":  "dvr_cc86b7b40fb6747b73382efd27177895f64c0032a432542fccc4b662033ba6dc",
+    "version_id":  "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc",
+    "incident_relationship":  {
+                                  "status":  "PUBLIC_READ_PASS",
+                                  "relationship":  {
+                                                       "incident_id":  "INC-DEMO-dec17-rca-demo-20261130-08",
+                                                       "rca_status":  "COMPLETED",
+                                                       "current_version_id":  "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc"
+                                                   }
+                              },
+    "original_sample_semantic_comparison":  {
+                                                "classification":  true,
+                                                "authority":  true,
+                                                "source":  true,
+                                                "run_id":  true,
+                                                "recorded_report_sha256":  true,
+                                                "provider_calls_this_read":  true,
+                                                "current":  true,
+                                                "version":  true,
+                                                "history":  true,
+                                                "artifact":  true,
+                                                "provenance":  true,
+                                                "aggregate":  true,
+                                                "publication":  true,
+                                                "incident_public_read":  true,
+                                                "candidate_d":  true,
+                                                "exclusions":  true,
+                                                "scope":  true,
+                                                "workspace_bytes_unchanged":  true
+                                            },
+    "allowed_metadata_differences":  [
+                                         "historical_generation_source",
+                                         "read_at",
+                                         "reader_source"
+                                     ],
+    "checked":  [
+                    "Validated Result identity and semantic commitment",
+                    "D project_artifact equals A artifact and Current artifact",
+                    "Current / Version / History",
+                    "Artifact Provenance / Evidence References / Snapshot lineage",
+                    "Publication Result",
+                    "Incident RCA Relationship"
+                ],
+    "historical_workspace_files":  25,
+    "historical_workspace_bytes_unchanged":  true,
+    "recorded_copy_bytes_unchanged":  true,
+    "original_sample_bytes_unchanged":  true,
+    "reader_mode":  "one-shot Native Public Reads; A/D exact mode=ro query_only; Incident native read_only=True",
+    "config_absolute_paths":  [
+
+                              ],
+    "live_calls":  0,
+    "regression_tests_run":  0,
+    "cross_host":  "NOT_EXECUTED",
+    "stderr_empty":  true
+}

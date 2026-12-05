@@ -1,2 +1,7 @@
 configs/knowledge_manifest.json text eol=lf
 docs/knowledge/*.md text eol=lf
+/docs/prd/PRD-005_AIOps_Product_Integration_Human_Workflow_ChatOps.md -text
+/docs/handoff/prd004-to-prd005/PRD004_TECHNICAL_HANDOFF.md -text
+/docs/handoff/prd004-to-prd005/PUBLIC_INTERFACE_CATALOG.json -text
+/docs/handoff/prd004-to-prd005/SOURCE_LINEAGE.json -text
+/tests/fixtures/prd005/TARGET08_LATEST_PUBLIC_READ_SAMPLE.json -text

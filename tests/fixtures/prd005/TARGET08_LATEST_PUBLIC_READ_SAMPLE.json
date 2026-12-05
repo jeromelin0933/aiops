@@ -1,0 +1,888 @@
+{
+  "classification": "RECORDED_REAL_PROVIDER_SYNTHETIC_EVIDENCE_ONLY_NO_MATCH",
+  "authority": "NATIVE_PUBLIC_READS_NOT_NEW_HTTP_DTO",
+  "source": "1b12ec679e765e72f1d73127e2ab9dec78ab2469",
+  "historical_generation_source": "1b12ec679e765e72f1d73127e2ab9dec78ab2469",
+  "reader_source": "81d11f4b9085c7d0c28ddd80209a5d2cbcf89d26",
+  "run_id": "dec17-rca-demo-20261130-08",
+  "read_at": "2026-12-02T13:44:08.702068+00:00",
+  "recorded_report_sha256": "f73ba676d8b6b7a8c0f6ee17a340dde06d8ea88e2eabe2612ff0e6eec5793fc4",
+  "provider_calls_this_read": 0,
+  "current": {
+    "current": {
+      "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+      "current_version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc",
+      "freshness": "FRESH",
+      "material_evidence_revision_basis": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120"
+    },
+    "version": {
+      "version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc",
+      "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+      "version_number": 1,
+      "attempt_id": "attempt:demo-dec17-rca-demo-20261130-08",
+      "artifact": {
+        "summary": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}; {\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+        "severity_assessment": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+        "diagnostic_conclusion": "INCONCLUSIVE",
+        "hypotheses": [
+          {
+            "rank": 1,
+            "statement": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+            "evidential_support": "LOW",
+            "supporting_evidence_ids": [
+              "e1",
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "reasoning_summary": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive."
+          }
+        ],
+        "remediation_actions": [
+          {
+            "description": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+            "source": "MODEL_SUGGESTED",
+            "knowledge_reference_ids": []
+          }
+        ],
+        "prevention_actions": [],
+        "limitations": [
+          "Evidence is limited to a single log record and a cross-service failure event without comprehensive metrics or deeper distributed tracing details."
+        ],
+        "evidence_completeness": "FULL",
+        "knowledge_gap": true,
+        "provenance": {
+          "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+          "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+          "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+          "evidence_references": [],
+          "knowledge_references": [],
+          "generation": {
+            "provider_id": "google",
+            "model_id": "gemini-3.5-flash-lite",
+            "prompt_id": "spec016-rca-prompt-v1",
+            "configuration_id": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+            "credential_profile_id": "demo-google-gemini35-flash-lite-generation-profile-v1"
+          }
+        },
+        "claim_semantics": {
+          "schema_version": "1",
+          "claims": [
+            {
+              "claim_id": "c1",
+              "category": "OBSERVED_FACT",
+              "text": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+              "supporting_evidence_ids": [
+                "e1"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": null
+            },
+            {
+              "claim_id": "c2",
+              "category": "OBSERVED_FACT",
+              "text": "{\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+              "supporting_evidence_ids": [
+                "e2"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": null
+            },
+            {
+              "claim_id": "c3",
+              "category": "ANALYTICAL_INFERENCE",
+              "text": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+              "supporting_evidence_ids": [
+                "e1",
+                "e2"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": "LOW"
+            },
+            {
+              "claim_id": "c4",
+              "category": "MODEL_SUGGESTED_GUIDANCE",
+              "text": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+              "supporting_evidence_ids": [
+                "e1",
+                "e2"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": "LOW"
+            }
+          ],
+          "evidence_references": [
+            {
+              "reference_id": "e1",
+              "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+              "reference_schema_version": "1",
+              "canonical_path": "/event_projections/0",
+              "canonical_fact_commitment": "6247dfb582d0ecb37c3f4b65898c67f1e9ab7e171dd5e11859ee85e4f0f9a188"
+            },
+            {
+              "reference_id": "e2",
+              "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+              "reference_schema_version": "1",
+              "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+              "canonical_fact_commitment": "0959c3a524f396d196f116bb1585282e2b7e9989796dab92a66307c03d1747ab"
+            }
+          ],
+          "knowledge_references": [],
+          "summary_claim_ids": [
+            "c1",
+            "c2"
+          ],
+          "severity_claim_ids": [
+            "c1"
+          ],
+          "hypothesis_claim_ids": [
+            [
+              "c3"
+            ]
+          ],
+          "remediation_claim_ids": [
+            [
+              "c4"
+            ]
+          ],
+          "prevention_claim_ids": [],
+          "causal_assertions": [],
+          "causal_proofs": []
+        }
+      },
+      "publication_operation_id": "rto_36a5985ce56b1407145f2e52a29fbdc2c8156c88884dcd9d73f3f1c0cf88ab42",
+      "role": "CURRENT"
+    },
+    "artifact": {
+      "summary": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}; {\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+      "severity_assessment": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+      "diagnostic_conclusion": "INCONCLUSIVE",
+      "hypotheses": [
+        {
+          "rank": 1,
+          "statement": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+          "evidential_support": "LOW",
+          "supporting_evidence_ids": [
+            "e1",
+            "e2"
+          ],
+          "contradicting_evidence_ids": [],
+          "knowledge_reference_ids": [],
+          "reasoning_summary": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive."
+        }
+      ],
+      "remediation_actions": [
+        {
+          "description": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+          "source": "MODEL_SUGGESTED",
+          "knowledge_reference_ids": []
+        }
+      ],
+      "prevention_actions": [],
+      "limitations": [
+        "Evidence is limited to a single log record and a cross-service failure event without comprehensive metrics or deeper distributed tracing details."
+      ],
+      "evidence_completeness": "FULL",
+      "knowledge_gap": true,
+      "provenance": {
+        "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+        "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+        "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+        "evidence_references": [],
+        "knowledge_references": [],
+        "generation": {
+          "provider_id": "google",
+          "model_id": "gemini-3.5-flash-lite",
+          "prompt_id": "spec016-rca-prompt-v1",
+          "configuration_id": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+          "credential_profile_id": "demo-google-gemini35-flash-lite-generation-profile-v1"
+        }
+      },
+      "claim_semantics": {
+        "schema_version": "1",
+        "claims": [
+          {
+            "claim_id": "c1",
+            "category": "OBSERVED_FACT",
+            "text": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+            "supporting_evidence_ids": [
+              "e1"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": null
+          },
+          {
+            "claim_id": "c2",
+            "category": "OBSERVED_FACT",
+            "text": "{\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+            "supporting_evidence_ids": [
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": null
+          },
+          {
+            "claim_id": "c3",
+            "category": "ANALYTICAL_INFERENCE",
+            "text": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+            "supporting_evidence_ids": [
+              "e1",
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": "LOW"
+          },
+          {
+            "claim_id": "c4",
+            "category": "MODEL_SUGGESTED_GUIDANCE",
+            "text": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+            "supporting_evidence_ids": [
+              "e1",
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": "LOW"
+          }
+        ],
+        "evidence_references": [
+          {
+            "reference_id": "e1",
+            "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+            "reference_schema_version": "1",
+            "canonical_path": "/event_projections/0",
+            "canonical_fact_commitment": "6247dfb582d0ecb37c3f4b65898c67f1e9ab7e171dd5e11859ee85e4f0f9a188"
+          },
+          {
+            "reference_id": "e2",
+            "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+            "reference_schema_version": "1",
+            "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+            "canonical_fact_commitment": "0959c3a524f396d196f116bb1585282e2b7e9989796dab92a66307c03d1747ab"
+          }
+        ],
+        "knowledge_references": [],
+        "summary_claim_ids": [
+          "c1",
+          "c2"
+        ],
+        "severity_claim_ids": [
+          "c1"
+        ],
+        "hypothesis_claim_ids": [
+          [
+            "c3"
+          ]
+        ],
+        "remediation_claim_ids": [
+          [
+            "c4"
+          ]
+        ],
+        "prevention_claim_ids": [],
+        "causal_assertions": [],
+        "causal_proofs": []
+      }
+    },
+    "attempt_lineage": {
+      "attempt": {
+        "lineage": {
+          "attempt_id": "attempt:demo-dec17-rca-demo-20261130-08",
+          "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+          "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+          "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+          "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+          "generation_provenance": {
+            "provider_id": "google",
+            "model_id": "gemini-3.5-flash-lite",
+            "prompt_id": "spec016-rca-prompt-v1",
+            "configuration_id": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+            "credential_profile_id": "demo-google-gemini35-flash-lite-generation-profile-v1"
+          }
+        },
+        "lifecycle": "COMPLETED",
+        "latest_try_ordinal": 1
+      },
+      "try_outcomes": [
+        {
+          "identity": {
+            "attempt_id": "attempt:demo-dec17-rca-demo-20261130-08",
+            "try_ordinal": 1
+          },
+          "result_kind": "VALIDATED_RESULT",
+          "retry_disposition": "NON_RETRYABLE",
+          "occurred_at": "2026-12-01T04:58:07+00:00",
+          "validated_result_id": "dvr_cc86b7b40fb6747b73382efd27177895f64c0032a432542fccc4b662033ba6dc",
+          "failure_code": null,
+          "safe_failure_message": null
+        }
+      ]
+    },
+    "publication_result": {
+      "target": {
+        "publication_operation_id": "rto_36a5985ce56b1407145f2e52a29fbdc2c8156c88884dcd9d73f3f1c0cf88ab42",
+        "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+        "incident_id": "INC-DEMO-dec17-rca-demo-20261130-08",
+        "target_version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc",
+        "expected_current_version_id": null
+      },
+      "disposition": "APPLIED",
+      "recorded_at": "2026-12-01T04:58:08+00:00",
+      "resulting_current_version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc"
+    }
+  },
+  "version": {
+    "version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc",
+    "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+    "version_number": 1,
+    "attempt_id": "attempt:demo-dec17-rca-demo-20261130-08",
+    "artifact": {
+      "summary": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}; {\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+      "severity_assessment": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+      "diagnostic_conclusion": "INCONCLUSIVE",
+      "hypotheses": [
+        {
+          "rank": 1,
+          "statement": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+          "evidential_support": "LOW",
+          "supporting_evidence_ids": [
+            "e1",
+            "e2"
+          ],
+          "contradicting_evidence_ids": [],
+          "knowledge_reference_ids": [],
+          "reasoning_summary": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive."
+        }
+      ],
+      "remediation_actions": [
+        {
+          "description": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+          "source": "MODEL_SUGGESTED",
+          "knowledge_reference_ids": []
+        }
+      ],
+      "prevention_actions": [],
+      "limitations": [
+        "Evidence is limited to a single log record and a cross-service failure event without comprehensive metrics or deeper distributed tracing details."
+      ],
+      "evidence_completeness": "FULL",
+      "knowledge_gap": true,
+      "provenance": {
+        "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+        "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+        "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+        "evidence_references": [],
+        "knowledge_references": [],
+        "generation": {
+          "provider_id": "google",
+          "model_id": "gemini-3.5-flash-lite",
+          "prompt_id": "spec016-rca-prompt-v1",
+          "configuration_id": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+          "credential_profile_id": "demo-google-gemini35-flash-lite-generation-profile-v1"
+        }
+      },
+      "claim_semantics": {
+        "schema_version": "1",
+        "claims": [
+          {
+            "claim_id": "c1",
+            "category": "OBSERVED_FACT",
+            "text": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+            "supporting_evidence_ids": [
+              "e1"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": null
+          },
+          {
+            "claim_id": "c2",
+            "category": "OBSERVED_FACT",
+            "text": "{\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+            "supporting_evidence_ids": [
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": null
+          },
+          {
+            "claim_id": "c3",
+            "category": "ANALYTICAL_INFERENCE",
+            "text": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+            "supporting_evidence_ids": [
+              "e1",
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": "LOW"
+          },
+          {
+            "claim_id": "c4",
+            "category": "MODEL_SUGGESTED_GUIDANCE",
+            "text": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+            "supporting_evidence_ids": [
+              "e1",
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "evidential_support": "LOW"
+          }
+        ],
+        "evidence_references": [
+          {
+            "reference_id": "e1",
+            "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+            "reference_schema_version": "1",
+            "canonical_path": "/event_projections/0",
+            "canonical_fact_commitment": "6247dfb582d0ecb37c3f4b65898c67f1e9ab7e171dd5e11859ee85e4f0f9a188"
+          },
+          {
+            "reference_id": "e2",
+            "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+            "reference_schema_version": "1",
+            "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+            "canonical_fact_commitment": "0959c3a524f396d196f116bb1585282e2b7e9989796dab92a66307c03d1747ab"
+          }
+        ],
+        "knowledge_references": [],
+        "summary_claim_ids": [
+          "c1",
+          "c2"
+        ],
+        "severity_claim_ids": [
+          "c1"
+        ],
+        "hypothesis_claim_ids": [
+          [
+            "c3"
+          ]
+        ],
+        "remediation_claim_ids": [
+          [
+            "c4"
+          ]
+        ],
+        "prevention_claim_ids": [],
+        "causal_assertions": [],
+        "causal_proofs": []
+      }
+    },
+    "publication_operation_id": "rto_36a5985ce56b1407145f2e52a29fbdc2c8156c88884dcd9d73f3f1c0cf88ab42",
+    "role": "CURRENT"
+  },
+  "history": [
+    {
+      "version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc",
+      "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+      "version_number": 1,
+      "attempt_id": "attempt:demo-dec17-rca-demo-20261130-08",
+      "artifact": {
+        "summary": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}; {\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+        "severity_assessment": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+        "diagnostic_conclusion": "INCONCLUSIVE",
+        "hypotheses": [
+          {
+            "rank": 1,
+            "statement": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+            "evidential_support": "LOW",
+            "supporting_evidence_ids": [
+              "e1",
+              "e2"
+            ],
+            "contradicting_evidence_ids": [],
+            "knowledge_reference_ids": [],
+            "reasoning_summary": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive."
+          }
+        ],
+        "remediation_actions": [
+          {
+            "description": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+            "source": "MODEL_SUGGESTED",
+            "knowledge_reference_ids": []
+          }
+        ],
+        "prevention_actions": [],
+        "limitations": [
+          "Evidence is limited to a single log record and a cross-service failure event without comprehensive metrics or deeper distributed tracing details."
+        ],
+        "evidence_completeness": "FULL",
+        "knowledge_gap": true,
+        "provenance": {
+          "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+          "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+          "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+          "evidence_references": [],
+          "knowledge_references": [],
+          "generation": {
+            "provider_id": "google",
+            "model_id": "gemini-3.5-flash-lite",
+            "prompt_id": "spec016-rca-prompt-v1",
+            "configuration_id": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+            "credential_profile_id": "demo-google-gemini35-flash-lite-generation-profile-v1"
+          }
+        },
+        "claim_semantics": {
+          "schema_version": "1",
+          "claims": [
+            {
+              "claim_id": "c1",
+              "category": "OBSERVED_FACT",
+              "text": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+              "supporting_evidence_ids": [
+                "e1"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": null
+            },
+            {
+              "claim_id": "c2",
+              "category": "OBSERVED_FACT",
+              "text": "{\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+              "supporting_evidence_ids": [
+                "e2"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": null
+            },
+            {
+              "claim_id": "c3",
+              "category": "ANALYTICAL_INFERENCE",
+              "text": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+              "supporting_evidence_ids": [
+                "e1",
+                "e2"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": "LOW"
+            },
+            {
+              "claim_id": "c4",
+              "category": "MODEL_SUGGESTED_GUIDANCE",
+              "text": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+              "supporting_evidence_ids": [
+                "e1",
+                "e2"
+              ],
+              "contradicting_evidence_ids": [],
+              "knowledge_reference_ids": [],
+              "evidential_support": "LOW"
+            }
+          ],
+          "evidence_references": [
+            {
+              "reference_id": "e1",
+              "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+              "reference_schema_version": "1",
+              "canonical_path": "/event_projections/0",
+              "canonical_fact_commitment": "6247dfb582d0ecb37c3f4b65898c67f1e9ab7e171dd5e11859ee85e4f0f9a188"
+            },
+            {
+              "reference_id": "e2",
+              "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+              "reference_schema_version": "1",
+              "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+              "canonical_fact_commitment": "0959c3a524f396d196f116bb1585282e2b7e9989796dab92a66307c03d1747ab"
+            }
+          ],
+          "knowledge_references": [],
+          "summary_claim_ids": [
+            "c1",
+            "c2"
+          ],
+          "severity_claim_ids": [
+            "c1"
+          ],
+          "hypothesis_claim_ids": [
+            [
+              "c3"
+            ]
+          ],
+          "remediation_claim_ids": [
+            [
+              "c4"
+            ]
+          ],
+          "prevention_claim_ids": [],
+          "causal_assertions": [],
+          "causal_proofs": []
+        }
+      },
+      "publication_operation_id": "rto_36a5985ce56b1407145f2e52a29fbdc2c8156c88884dcd9d73f3f1c0cf88ab42",
+      "role": "CURRENT"
+    }
+  ],
+  "artifact": {
+    "summary": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}; {\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+    "severity_assessment": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+    "diagnostic_conclusion": "INCONCLUSIVE",
+    "hypotheses": [
+      {
+        "rank": 1,
+        "statement": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+        "evidential_support": "LOW",
+        "supporting_evidence_ids": [
+          "e1",
+          "e2"
+        ],
+        "contradicting_evidence_ids": [],
+        "knowledge_reference_ids": [],
+        "reasoning_summary": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive."
+      }
+    ],
+    "remediation_actions": [
+      {
+        "description": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+        "source": "MODEL_SUGGESTED",
+        "knowledge_reference_ids": []
+      }
+    ],
+    "prevention_actions": [],
+    "limitations": [
+      "Evidence is limited to a single log record and a cross-service failure event without comprehensive metrics or deeper distributed tracing details."
+    ],
+    "evidence_completeness": "FULL",
+    "knowledge_gap": true,
+    "provenance": {
+      "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+      "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+      "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+      "evidence_references": [],
+      "knowledge_references": [],
+      "generation": {
+        "provider_id": "google",
+        "model_id": "gemini-3.5-flash-lite",
+        "prompt_id": "spec016-rca-prompt-v1",
+        "configuration_id": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+        "credential_profile_id": "demo-google-gemini35-flash-lite-generation-profile-v1"
+      }
+    },
+    "claim_semantics": {
+      "schema_version": "1",
+      "claims": [
+        {
+          "claim_id": "c1",
+          "category": "OBSERVED_FACT",
+          "text": "{\"detected_at\":\"2026-12-01T04:58:04.000000Z\",\"event_id\":\"EVT-DEMO-dec17-rca-demo-20261130-08\",\"event_source\":\"log_event_detection\",\"event_type\":\"cross_service_failure\",\"selector_values\":[[\"service_name\",\"api-gateway\"],[\"trace_id\",\"demo-trace-001\"],[\"downstream_service\",\"core-db\"]],\"severity\":\"HIGH\"}",
+          "supporting_evidence_ids": [
+            "e1"
+          ],
+          "contradicting_evidence_ids": [],
+          "knowledge_reference_ids": [],
+          "evidential_support": null
+        },
+        {
+          "claim_id": "c2",
+          "category": "OBSERVED_FACT",
+          "text": "{\"labels\":{},\"message\":\"Synthetic observed request duration 4500 ms; no causal attribution\",\"observed_at\":\"2026-12-01T04:56:04.000000Z\",\"record_semantic_identity\":\"spec013-log-record:2962e77c2ac3669bb1d18ff540ba9499fad3bc477a49e010ed89bb2c95a4af24\",\"redaction_policy_version\":\"evidence-redaction-v1\",\"source\":\"LOKI\",\"timestamp_ns\":1796100964000000000}",
+          "supporting_evidence_ids": [
+            "e2"
+          ],
+          "contradicting_evidence_ids": [],
+          "knowledge_reference_ids": [],
+          "evidential_support": null
+        },
+        {
+          "claim_id": "c3",
+          "category": "ANALYTICAL_INFERENCE",
+          "text": "The observed request duration of 4500 ms at api-gateway with a downstream core-db dependency indicates potential performance degradation or resource contention, though lack of metrics leaves causal attribution inconclusive.",
+          "supporting_evidence_ids": [
+            "e1",
+            "e2"
+          ],
+          "contradicting_evidence_ids": [],
+          "knowledge_reference_ids": [],
+          "evidential_support": "LOW"
+        },
+        {
+          "claim_id": "c4",
+          "category": "MODEL_SUGGESTED_GUIDANCE",
+          "text": "Investigate downstream core-db connection pools, query execution times, and resource utilization to identify the root cause of the high latency.",
+          "supporting_evidence_ids": [
+            "e1",
+            "e2"
+          ],
+          "contradicting_evidence_ids": [],
+          "knowledge_reference_ids": [],
+          "evidential_support": "LOW"
+        }
+      ],
+      "evidence_references": [
+        {
+          "reference_id": "e1",
+          "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+          "reference_schema_version": "1",
+          "canonical_path": "/event_projections/0",
+          "canonical_fact_commitment": "6247dfb582d0ecb37c3f4b65898c67f1e9ab7e171dd5e11859ee85e4f0f9a188"
+        },
+        {
+          "reference_id": "e2",
+          "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+          "reference_schema_version": "1",
+          "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+          "canonical_fact_commitment": "0959c3a524f396d196f116bb1585282e2b7e9989796dab92a66307c03d1747ab"
+        }
+      ],
+      "knowledge_references": [],
+      "summary_claim_ids": [
+        "c1",
+        "c2"
+      ],
+      "severity_claim_ids": [
+        "c1"
+      ],
+      "hypothesis_claim_ids": [
+        [
+          "c3"
+        ]
+      ],
+      "remediation_claim_ids": [
+        [
+          "c4"
+        ]
+      ],
+      "prevention_claim_ids": [],
+      "causal_assertions": [],
+      "causal_proofs": []
+    }
+  },
+  "provenance": {
+    "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+    "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+    "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+    "evidence_references": [
+      {
+        "reference_id": "e1",
+        "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+        "reference_schema_version": "1",
+        "canonical_path": "/event_projections/0",
+        "canonical_fact_commitment": "6247dfb582d0ecb37c3f4b65898c67f1e9ab7e171dd5e11859ee85e4f0f9a188"
+      },
+      {
+        "reference_id": "e2",
+        "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+        "reference_schema_version": "1",
+        "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+        "canonical_fact_commitment": "0959c3a524f396d196f116bb1585282e2b7e9989796dab92a66307c03d1747ab"
+      }
+    ],
+    "knowledge_references": [],
+    "generation": {
+      "provider_id": "google",
+      "model_id": "gemini-3.5-flash-lite",
+      "prompt_id": "spec016-rca-prompt-v1",
+      "configuration_id": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+      "credential_profile_id": "demo-google-gemini35-flash-lite-generation-profile-v1"
+    }
+  },
+  "aggregate": {
+    "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+    "incident_id": "INC-DEMO-dec17-rca-demo-20261130-08"
+  },
+  "publication": {
+    "target": {
+      "publication_operation_id": "rto_36a5985ce56b1407145f2e52a29fbdc2c8156c88884dcd9d73f3f1c0cf88ab42",
+      "aggregate_id": "aggregate:demo-dec17-rca-demo-20261130-08",
+      "incident_id": "INC-DEMO-dec17-rca-demo-20261130-08",
+      "target_version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc",
+      "expected_current_version_id": null
+    },
+    "disposition": "APPLIED",
+    "recorded_at": "2026-12-01T04:58:08+00:00",
+    "resulting_current_version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc"
+  },
+  "incident_public_read": {
+    "status": "PUBLIC_READ_PASS",
+    "relationship": {
+      "incident_id": "INC-DEMO-dec17-rca-demo-20261130-08",
+      "rca_status": "COMPLETED",
+      "current_version_id": "version:351d51e685be84054b8406002b07a29d7249b63987063595c8ab243e0dade3cc"
+    }
+  },
+  "candidate_d": {
+    "status": "FOUND",
+    "validated_result_id": "dvr_cc86b7b40fb6747b73382efd27177895f64c0032a432542fccc4b662033ba6dc",
+    "semantic_commitment": "cc86b7b40fb6747b73382efd27177895f64c0032a432542fccc4b662033ba6dc",
+    "try_identity": {
+      "attempt_id": "attempt:demo-dec17-rca-demo-20261130-08",
+      "try_ordinal": 1
+    },
+    "evidence_snapshot_id": "spec013-evidence-snapshot:397ebe8df7a5ff822512b5608df6bcc749db65549bf9cd89fcabda21748a6569",
+    "evidence_revision_id": "spec013-evidence-revision:779c77b777243d473ebc7fdeac8dcf0fd2f0566f2029836303b0d9981ee03120",
+    "knowledge_snapshot_id": "ksnp_25776bac25ed83c6bde857f3a2e3db0aa080a1968766150aa1c5c2d7faccdc84",
+    "pin": {
+      "provider": "google",
+      "model": "gemini-3.5-flash-lite",
+      "profile": {
+        "identity": "demo-google-gemini35-flash-lite-generation-profile-v1",
+        "version": "6"
+      },
+      "prompt": {
+        "identity": "spec016-rca-prompt-v1",
+        "version": "5"
+      },
+      "result_schema": {
+        "identity": "spec015-rca-result-v1",
+        "version": "1"
+      },
+      "configuration": {
+        "identity": "cfg_bc29f6566781e000531ca8f6e240245b15782b03ddad580cef78cabe8069dff3",
+        "version": "6"
+      }
+    },
+    "validation_facts": [
+      {
+        "stage": "schema",
+        "contract_version": "1",
+        "commitment": "313b5eaee377a9fce682e214539641439b10f55432ba5bb3fb8b5b211754d3d7"
+      },
+      {
+        "stage": "evidence",
+        "contract_version": "1",
+        "commitment": "1374406919647703c6b1810ce7a6ffae5378f13e9cf86dbe8481ae7a581be63e"
+      },
+      {
+        "stage": "knowledge",
+        "contract_version": "1",
+        "commitment": "d8370620958cd6cd33df0dbdfd694aeb6f72c36a950e077bdc349f606c09eaf3"
+      },
+      {
+        "stage": "grounding",
+        "contract_version": "1",
+        "commitment": "e29654ed1373c01ab08eef576f592c3e2e43dd46bcf7a2a82c3295ccd296a0e6"
+      },
+      {
+        "stage": "coverage",
+        "contract_version": "1",
+        "commitment": "26a8d6f7cc1295e791c585103ab04536d446c8ac9557ea5d29fcfd7bb8bbc0bc"
+      }
+    ],
+    "invocation_metadata": {
+      "invocation_count": 1,
+      "input_tokens": 2794,
+      "output_tokens": 684,
+      "total_tokens": 3478,
+      "duration_ms": 2250
+    }
+  },
+  "exclusions": "Candidate-D input projections and raw Prompt/Provider response are intentionally not exported",
+  "scope": {
+    "formal_publication": false,
+    "actual_s2_capture": false,
+    "sop_backed": false,
+    "production_e2e": false
+  },
+  "workspace_bytes_unchanged": true
+}

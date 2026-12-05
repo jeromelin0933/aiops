@@ -1,0 +1,182 @@
+{
+  "methods": {
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_aggregate_by_incident": "(self, incident_id: 'str') -> 'RcaAggregate | None'",
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_current": "(self, aggregate_id: 'str') -> 'CurrentRcaRead | None'",
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_version": "(self, version_id: 'str') -> 'RcaVersion | None'",
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_version_history": "(self, aggregate_id: 'str') -> 'tuple[RcaVersion, ...]'",
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_artifact": "(self, version_id: 'str') -> 'RcaArtifact | None'",
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_artifact_provenance": "(self, version_id: 'str') -> 'ArtifactProvenance | TypedArtifactProvenanceRead | None'",
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_publication_result": "(self, publication_operation_id: 'str') -> 'PublicationResult | None'",
+    "rca_persistence.sqlite_store.SqliteRcaStore.get_freshness_lineage": "(self, aggregate_id: 'str') -> 'tuple[CurrentRca, ...]'",
+    "llm_generation.sqlite_store.CandidateDStore.result": "(self, result_id: 'str') -> 'StoreRead[ValidatedGenerationResult]'",
+    "llm_generation.sqlite_store.CandidateDStore.result_for_try": "(self, try_identity: 'LogicalTryIdentity') -> 'StoreRead[ValidatedGenerationResult]'",
+    "llm_generation.sqlite_store.CandidateDStore.failure": "(self, operation_id: 'str', try_identity: 'LogicalTryIdentity') -> 'StoreRead[GenerationFailure]'",
+    "llm_generation.sqlite_store.CandidateDStore.failures_for_try": "(self, try_identity: 'LogicalTryIdentity') -> 'StoreRead[tuple[GenerationFailure, ...]]'",
+    "incident_management.sqlite_store.SqliteIncidentStore.get_rca_relationship": "(self, incident_id: 'str') -> 'IncidentRcaRelationship | None'",
+    "incident_management.sqlite_store.SqliteIncidentStore.get_rca_publication_result": "(self, publication_operation_id: 'str') -> 'IncidentRcaPublicationResult | None'"
+  },
+  "dtos": {
+    "rca_persistence.contracts.CurrentRcaRead": {
+      "current": "CurrentRca",
+      "version": "RcaVersion",
+      "artifact": "RcaArtifact",
+      "attempt_lineage": "AttemptLineageRead",
+      "publication_result": "PublicationResult"
+    },
+    "rca_persistence.contracts.CurrentRca": {
+      "aggregate_id": "str",
+      "current_version_id": "str",
+      "freshness": "CurrentFreshness",
+      "material_evidence_revision_basis": "str"
+    },
+    "rca_persistence.contracts.RcaVersion": {
+      "version_id": "str",
+      "aggregate_id": "str",
+      "version_number": "int",
+      "attempt_id": "str",
+      "artifact": "RcaArtifact",
+      "publication_operation_id": "str",
+      "role": "VersionRole"
+    },
+    "rca_persistence.contracts.RcaAggregate": {
+      "aggregate_id": "str",
+      "incident_id": "str"
+    },
+    "rca_persistence.contracts.RcaArtifact": {
+      "summary": "str",
+      "severity_assessment": "str",
+      "diagnostic_conclusion": "DiagnosticConclusion",
+      "hypotheses": "tuple[RcaHypothesis, ...]",
+      "remediation_actions": "tuple[RcaAction, ...]",
+      "prevention_actions": "tuple[RcaAction, ...]",
+      "limitations": "tuple[str, ...]",
+      "evidence_completeness": "EvidenceCompleteness",
+      "knowledge_gap": "bool",
+      "provenance": "ArtifactProvenance",
+      "claim_semantics": "ArtifactClaimSemantics | None"
+    },
+    "rca_persistence.contracts.ArtifactClaimSemantics": {
+      "schema_version": "str",
+      "claims": "tuple[ArtifactClaim, ...]",
+      "evidence_references": "tuple[ArtifactEvidenceFact, ...]",
+      "knowledge_references": "tuple[ArtifactKnowledgeFact, ...]",
+      "summary_claim_ids": "tuple[str, ...]",
+      "severity_claim_ids": "tuple[str, ...]",
+      "hypothesis_claim_ids": "tuple[tuple[str, ...], ...]",
+      "remediation_claim_ids": "tuple[tuple[str, ...], ...]",
+      "prevention_claim_ids": "tuple[tuple[str, ...], ...]",
+      "causal_assertions": "tuple[ArtifactCausalAssertion, ...]",
+      "causal_proofs": "tuple[ArtifactCausalSupportProof, ...]"
+    },
+    "rca_persistence.contracts.ArtifactProvenance": {
+      "evidence_snapshot_id": "str",
+      "evidence_revision_id": "str",
+      "knowledge_snapshot_id": "str",
+      "evidence_references": "tuple[EvidenceReference, ...]",
+      "knowledge_references": "tuple[KnowledgeReference, ...]",
+      "generation": "GenerationProvenance"
+    },
+    "rca_persistence.contracts.TypedArtifactProvenanceRead": {
+      "evidence_snapshot_id": "str",
+      "evidence_revision_id": "str",
+      "knowledge_snapshot_id": "str",
+      "evidence_references": "tuple[ArtifactEvidenceFact, ...]",
+      "knowledge_references": "tuple[ArtifactKnowledgeFact, ...]",
+      "generation": "GenerationProvenance"
+    },
+    "rca_persistence.contracts.AttemptLineageRead": {
+      "attempt": "GenerationAttempt",
+      "try_outcomes": "tuple[LogicalTryOutcome, ...]"
+    },
+    "rca_persistence.contracts.PublicationResult": {
+      "target": "PublicationTargetIdentity",
+      "disposition": "PublicationDisposition",
+      "recorded_at": "datetime",
+      "resulting_current_version_id": "str | None"
+    },
+    "incident_management.contracts.IncidentRcaRelationship": {
+      "incident_id": "str",
+      "rca_status": "str",
+      "current_version_id": "str | None"
+    },
+    "llm_generation.contracts.ValidatedGenerationResult": {
+      "validated_result_id": "str",
+      "semantic_commitment": "str",
+      "content": "ResultContent"
+    },
+    "llm_generation.contracts.ResultContent": {
+      "input": "GenerationInput",
+      "contract_version": "str",
+      "summary": "str",
+      "summary_claim_ids": "tuple[str, ...]",
+      "severity_assessment": "str",
+      "severity_claim_ids": "tuple[str, ...]",
+      "diagnostic_conclusion": "DiagnosticConclusion",
+      "hypotheses": "tuple[Hypothesis, ...]",
+      "remediation": "tuple[Guidance, ...]",
+      "prevention": "tuple[Guidance, ...]",
+      "limitations": "tuple[str, ...]",
+      "evidence_completeness": "EvidenceCompleteness",
+      "knowledge_gap": "bool",
+      "evidence_references": "tuple[EvidenceReference, ...]",
+      "knowledge_references": "tuple[KnowledgeReference, ...]",
+      "claims": "tuple[Claim, ...]",
+      "validation_facts": "tuple[ValidationFact, ...]",
+      "invocation_metadata": "InvocationMetadata",
+      "causal_proofs": "tuple[CausalSupportProof, ...]"
+    }
+  },
+  "versions": {
+    "python": "3.10.11",
+    "google-genai": "2.25.0",
+    "chromadb": "1.5.9"
+  },
+  "source_binding": {
+    "reader_integration_source": "81d11f4b9085c7d0c28ddd80209a5d2cbcf89d26",
+    "historical_generation_source": "1b12ec679e765e72f1d73127e2ab9dec78ab2469",
+    "source_checked_method_count": 14,
+    "source_checked_dto_count": 13,
+    "signatures_and_fields": "ALL_MATCH_PRIOR_CATALOG",
+    "http_rca_api": "NOT_IMPLEMENTED",
+    "presentation_adapter": "NOT_IMPLEMENTED"
+  },
+  "store_constructors": {
+    "incident_management.sqlite_store.SqliteIncidentStore": "(database_path: 'str' = 'incident_store.db', *, read_only: 'bool' = False) -> 'None'",
+    "rca_persistence.sqlite_store.SqliteRcaStore": "(database_path: 'str | Path' = 'rca_store.db', *, busy_timeout_seconds: 'float' = 5.0) -> 'None'",
+    "llm_generation.sqlite_store.CandidateDStore": "(path: 'str | Path', *, resource_config_path: 'str | Path | None' = None)"
+  },
+  "enums": {
+    "LocalReadStatus": {
+      "FOUND": "FOUND",
+      "NOT_FOUND": "NOT_FOUND",
+      "UNAVAILABLE": "UNAVAILABLE",
+      "INVALID": "INVALID",
+      "REPAIR_REQUIRED": "REPAIR_REQUIRED"
+    },
+    "VersionRole": {
+      "COMMITTED_UNPUBLISHED": "COMMITTED_UNPUBLISHED",
+      "CURRENT": "CURRENT",
+      "HISTORICAL": "HISTORICAL"
+    },
+    "DiagnosticConclusion": {
+      "IDENTIFIED": "IDENTIFIED",
+      "MOST_SUPPORTED": "MOST_SUPPORTED",
+      "INCONCLUSIVE": "INCONCLUSIVE"
+    },
+    "EvidentialSupport": {
+      "HIGH": "HIGH",
+      "MEDIUM": "MEDIUM",
+      "LOW": "LOW"
+    },
+    "GuidanceSource": {
+      "SOP_BACKED": "SOP_BACKED",
+      "MODEL_SUGGESTED": "MODEL_SUGGESTED"
+    }
+  },
+  "absence_and_failure": {
+    "A": "Missing lookup None / empty tuple history; integrity/schema/repair errors remain typed RcaDomainError; do not map to absence",
+    "D": "FOUND -> value; NOT_FOUND is absence; UNAVAILABLE/REPAIR_REQUIRED/INVALID are not absence",
+    "Incident": "Missing relationship None; integrity failure typed IncidentDomainError",
+    "DTO": "Native CurrentRcaRead and Artifact are existing contracts; proposed PRD005 Presentation DTO / HTTP API are not implemented"
+  }
+}
