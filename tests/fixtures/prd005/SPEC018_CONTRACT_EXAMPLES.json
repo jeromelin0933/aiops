@@ -1,0 +1,1068 @@
+{
+  "purpose": "DEVELOPMENT_TEST — synthetic Product contract examples, independent of Target08; no runtime execution evidence",
+  "http": {
+    "health": {
+      "request": {"method":"GET","path":"/api/health","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {"status":"FOUND","value":{"ready":true,"data_mode":"DEVELOPMENT_TEST"},"error":null}
+      }
+    },
+    "active": {
+      "request": {"method":"GET","path":"/api/incidents?view=active","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": [
+            {
+              "incident_id": "INC-contract-01",
+              "status": "AWAITING_REVIEW",
+              "severity": "HIGH",
+              "assignee": "engineer-a",
+              "reviewer": "supervisor",
+              "created_at": "2026-12-06T02:00:00Z",
+              "updated_at": "2026-12-06T02:02:00Z",
+              "closed_at": null
+            }
+          ],
+          "error": null
+        }
+      }
+    },
+    "history": {
+      "request": {"method":"GET","path":"/api/incidents?view=history","body":null},
+      "response": {"http_status":200,"body":{"status":"FOUND","value":[],"error":null}}
+    },
+    "incident_detail": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "incident_id": "INC-contract-01",
+            "status": "AWAITING_REVIEW",
+            "severity": "HIGH",
+            "assignee": "engineer-a",
+            "reviewer": "supervisor",
+            "created_at": "2026-12-06T02:00:00Z",
+            "updated_at": "2026-12-06T02:02:00Z",
+            "closed_at": null,
+            "event_ids": ["EVT-contract-01"],
+            "correlated_events": {
+              "status": "FOUND",
+              "value": [{
+                "event_id": "EVT-contract-01",
+                "event_type": "rate_limit_storm",
+                "event_source": "log_event_detection",
+                "severity": "HIGH",
+                "detected_at": "2026-12-06T02:00:00Z",
+                "service_name": "worker",
+                "target_service": "worker-api",
+                "downstream_service": null,
+                "external_service": null
+              }],
+              "error": null
+            },
+            "anchor_event_id": "EVT-contract-01",
+            "last_correlated_at": "2026-12-06T02:00:00Z",
+            "timeline": [
+              {
+                "source": "CORRELATION",
+                "source_local_order": "00000000000000000001",
+                "occurred_at": "2026-12-06T02:00:00Z",
+                "operation_id": "COR-contract-01",
+                "action": "INCIDENT_CREATED",
+                "effects": ["EVENT_ATTACHED"],
+                "event_id": "EVT-contract-01",
+                "actor": null,
+                "reference_id": null
+              },
+              {
+                "source": "WORKFLOW",
+                "source_local_order": "WFA-contract-01",
+                "occurred_at": "2026-12-06T02:00:10Z",
+                "operation_id": "operation-assignment-01",
+                "action": "AUTO_ASSIGN",
+                "effects": ["ASSIGNEE_SET","REVIEWER_BOUND","STATUS_CHANGED"],
+                "event_id": null,
+                "actor": "system",
+                "reference_id": null
+              },
+              {
+                "source": "WORKFLOW",
+                "source_local_order": "WFA-contract-02",
+                "occurred_at": "2026-12-06T02:00:30Z",
+                "operation_id": "operation-start-01",
+                "action": "START_WORK",
+                "effects": ["STATUS_CHANGED"],
+                "event_id": null,
+                "actor": "engineer-a",
+                "reference_id": null
+              },
+              {
+                "source": "WORKFLOW",
+                "source_local_order": "WFA-contract-03",
+                "occurred_at": "2026-12-06T02:01:00Z",
+                "operation_id": "operation-resolution-01",
+                "action": "SUBMIT_RESOLUTION",
+                "effects": ["RESOLUTION_SUBMITTED","STATUS_CHANGED"],
+                "event_id": null,
+                "actor": "engineer-a",
+                "reference_id": "RES-contract-01"
+              },
+              {
+                "source": "WORKFLOW",
+                "source_local_order": "WFA-contract-04",
+                "occurred_at": "2026-12-06T02:02:00Z",
+                "operation_id": "operation-review-01",
+                "action": "REVIEW_ATTEMPT",
+                "effects": ["REVIEW_RECORDED"],
+                "event_id": null,
+                "actor": "supervisor",
+                "reference_id": "REV-contract-01"
+              }
+            ],
+            "latest_resolution": {
+              "actual_action": "Drain the saturated worker",
+              "resolution_note": "Error rate fell after draining",
+              "sop_followed": "NO",
+              "deviation_reason": "The SOP omits worker drain",
+              "additional_note": null,
+              "incident_id": "INC-contract-01",
+              "resolution_submission_id": "RES-contract-01",
+              "revision": 1,
+              "submitted_by": "engineer-a",
+              "submitted_at": "2026-12-06T02:01:00Z"
+            },
+            "jira": {
+              "status": "FOUND",
+              "value": {
+                "incident_id": "INC-contract-01",
+                "target": "JIRA",
+                "external_id": "jira-contract-01",
+                "display_id": "DEMO-1",
+                "url": "https://jira.example.invalid/browse/DEMO-1"
+              },
+              "error": null
+            },
+            "discord": {
+              "status": "NOT_FOUND",
+              "value": null,
+              "error": {
+                "source": "PRODUCT",
+                "code": "RESOURCE_NOT_FOUND",
+                "retry_disposition": "NON_RETRYABLE",
+                "message": "No matching scoped resource",
+                "field_path": null
+              }
+            },
+            "jira_delivery": {
+              "status": "FOUND",
+              "value": {
+                "incident_id": "INC-contract-01",
+                "target": "JIRA",
+                "delivery_id": "delivery-contract-01",
+                "status": "DELIVERED",
+                "updated_at": "2026-12-06T02:01:00Z",
+                "error": null
+              },
+              "error": null
+            },
+            "discord_delivery": {
+              "status": "NOT_FOUND",
+              "value": null,
+              "error": {
+                "source": "PRODUCT",
+                "code": "RESOURCE_NOT_FOUND",
+                "retry_disposition": "NON_RETRYABLE",
+                "message": "No matching scoped resource",
+                "field_path": null
+              }
+            }
+          },
+          "error": null
+        }
+      }
+    },
+    "evidence": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/evidence","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "incident_id": "INC-contract-01",
+            "version_binding": {
+              "incident_id": "INC-contract-01",
+              "aggregate_id": "RCA-contract-01",
+              "version_id": "RCA-version-contract-01",
+              "evidence_snapshot_id": "ES-contract-01",
+              "evidence_revision_id": "ER-contract-01",
+              "knowledge_snapshot_id": "KS-contract-01"
+            },
+            "evidence_snapshot_id": "ES-contract-01",
+            "evidence_revision_id": "ER-contract-01",
+            "capture_operation_id": "CAP-contract-01",
+            "captured_at": "2026-12-06T02:01:00Z",
+            "completeness": "DEGRADED",
+            "source_policy_version": "fixture-source-v1",
+            "bounds_policy_version": "fixture-bounds-v1",
+            "event_ids": ["EVT-contract-01"],
+            "sources": [
+              {
+                "source": "LOKI",
+                "status": "AVAILABLE",
+                "window_start": "2026-12-06T02:00:00Z",
+                "window_end": "2026-12-06T02:01:00Z",
+                "record_count": 1,
+                "error": null
+              },
+              {
+                "source": "PROMETHEUS",
+                "status": "UNAVAILABLE",
+                "window_start": "2026-12-06T02:00:00Z",
+                "window_end": "2026-12-06T02:01:00Z",
+                "record_count": 0,
+                "error": {
+                  "source": "EVIDENCE",
+                  "code": "FIXTURE_SOURCE_TIMEOUT",
+                  "retry_disposition": "RETRYABLE",
+                  "message": "Metrics unavailable",
+                  "field_path": null
+                }
+              }
+            ],
+            "items": [
+              {
+                "source": "LOKI",
+                "observed_at": "2026-12-06T02:00:00Z",
+                "record_id": "spec013-log-record:fb3b984ae74552e3f208b68b75bbf72858e9f3e64fea8c604d650de0eccb74ed",
+                "text": "Synthetic log indicating worker saturation"
+              }
+            ],
+            "truncated": false
+          },
+          "error": null
+        }
+      }
+    },
+    "rca_current": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/rca","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "incident_id": "INC-contract-01",
+            "aggregate_id": "RCA-contract-01",
+            "current": {
+              "version_id": "RCA-version-contract-01",
+              "version_number": 1,
+              "attempt_id": "ATT-contract-01",
+              "role": "CURRENT",
+              "publication_operation_id": "PUB-contract-01",
+              "publication_disposition": "APPLIED",
+              "binding": {
+                "incident_id": "INC-contract-01",
+                "aggregate_id": "RCA-contract-01",
+                "version_id": "RCA-version-contract-01",
+                "evidence_snapshot_id": "ES-contract-01",
+                "evidence_revision_id": "ER-contract-01",
+                "knowledge_snapshot_id": "KS-contract-01"
+              },
+              "provider_id": "fixture-provider",
+              "model_id": "fixture-model",
+              "diagnostic_conclusion": "INCONCLUSIVE",
+              "summary": "Saturation was observed",
+              "severity_assessment": "High severity",
+              "evidence_completeness": "DEGRADED",
+              "knowledge_gap": true,
+              "limitations": ["Metric source was unavailable"],
+              "hypotheses": [
+                {
+                  "statement": "Worker saturation may have contributed",
+                  "evidential_support": "LOW",
+                  "supporting_evidence_ids": ["e1"],
+                  "contradicting_evidence_ids": []
+                }
+              ],
+              "evidence_references": [
+                {
+                  "reference_id": "e1",
+                  "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+                  "fact_commitment": "9dff197a71ec47b83a014f7908fab953bca0d65433743eda5f28f59e540e3196",
+                  "reference_schema_version": "1",
+                  "description": null,
+                  "resolved_target": {"kind":"RECORD","identity":"spec013-log-record:fb3b984ae74552e3f208b68b75bbf72858e9f3e64fea8c604d650de0eccb74ed"}
+                },
+                {
+                  "reference_id": "e2",
+                  "canonical_path": "/event_projections/0",
+                  "fact_commitment": "737e39c22d31e8361edd8124841f367e926f9d395a5dc25404ceb6550c69b1c8",
+                  "reference_schema_version": "1",
+                  "description": null,
+                  "resolved_target": {"kind":"EVENT","identity":"EVT-contract-01"}
+                }
+              ],
+              "remediation": [{"description":"Inspect worker queues","source":"MODEL_SUGGESTED","knowledge_reference_ids":[]}],
+              "prevention": [],
+              "validated_result_id": "D-result-contract-01",
+              "try_ordinal": 1
+            },
+            "freshness": "FRESH",
+            "material_evidence_revision_basis": "ER-contract-01",
+            "attempt_kind": "INITIAL",
+            "attempt_phase": "COMPLETED",
+            "attempt_id": "ATT-contract-01",
+            "attempt_error": null,
+            "attempt_status": "CONFIRMED",
+            "history": [
+              {
+                "version_id": "RCA-version-contract-01",
+                "version_number": 1,
+                "attempt_id": "ATT-contract-01",
+                "role": "CURRENT",
+                "publication_operation_id": "PUB-contract-01",
+                "publication_disposition": "APPLIED"
+              }
+            ],
+            "pending_publication": null
+          },
+          "error": null
+        }
+      }
+    },
+    "rca_stale": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/rca","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "incident_id": "INC-contract-01",
+            "aggregate_id": "RCA-contract-01",
+            "current": {
+              "version_id": "RCA-version-contract-01",
+              "version_number": 1,
+              "attempt_id": "ATT-contract-01",
+              "role": "CURRENT",
+              "publication_operation_id": "PUB-contract-01",
+              "publication_disposition": "APPLIED",
+              "binding": {
+                "incident_id": "INC-contract-01",
+                "aggregate_id": "RCA-contract-01",
+                "version_id": "RCA-version-contract-01",
+                "evidence_snapshot_id": "ES-contract-01",
+                "evidence_revision_id": "ER-contract-01",
+                "knowledge_snapshot_id": "KS-contract-01"
+              },
+              "provider_id": "fixture-provider",
+              "model_id": "fixture-model",
+              "diagnostic_conclusion": "INCONCLUSIVE",
+              "summary": "Saturation was observed",
+              "severity_assessment": "High severity",
+              "evidence_completeness": "DEGRADED",
+              "knowledge_gap": true,
+              "limitations": ["Metric source was unavailable"],
+              "hypotheses": [
+                {
+                  "statement": "Worker saturation may have contributed",
+                  "evidential_support": "LOW",
+                  "supporting_evidence_ids": ["e1"],
+                  "contradicting_evidence_ids": []
+                }
+              ],
+              "evidence_references": [
+                {
+                  "reference_id": "e1",
+                  "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+                  "fact_commitment": "9dff197a71ec47b83a014f7908fab953bca0d65433743eda5f28f59e540e3196",
+                  "reference_schema_version": "1",
+                  "description": null,
+                  "resolved_target": {"kind":"RECORD","identity":"spec013-log-record:fb3b984ae74552e3f208b68b75bbf72858e9f3e64fea8c604d650de0eccb74ed"}
+                },
+                {
+                  "reference_id": "e2",
+                  "canonical_path": "/event_projections/0",
+                  "fact_commitment": "737e39c22d31e8361edd8124841f367e926f9d395a5dc25404ceb6550c69b1c8",
+                  "reference_schema_version": "1",
+                  "description": null,
+                  "resolved_target": {"kind":"EVENT","identity":"EVT-contract-01"}
+                }
+              ],
+              "remediation": [{"description":"Inspect worker queues","source":"MODEL_SUGGESTED","knowledge_reference_ids":[]}],
+              "prevention": [],
+              "validated_result_id": "D-result-contract-01",
+              "try_ordinal": 1
+            },
+            "freshness": "STALE",
+            "material_evidence_revision_basis": "ER-contract-02",
+            "attempt_kind": "REFRESH",
+            "attempt_phase": "FAILED",
+            "attempt_id": "ATT-contract-02",
+            "attempt_error": {
+              "source": "GENERATION",
+              "code": "FIXTURE_PROVIDER_UNAVAILABLE",
+              "retry_disposition": "RETRYABLE",
+              "message": "Refresh failed",
+              "field_path": null
+            },
+            "attempt_status": "CONFIRMED",
+            "history": [
+              {
+                "version_id": "RCA-version-contract-01",
+                "version_number": 1,
+                "attempt_id": "ATT-contract-01",
+                "role": "CURRENT",
+                "publication_operation_id": "PUB-contract-01",
+                "publication_disposition": "APPLIED"
+              }
+            ],
+            "pending_publication": null
+          },
+          "error": null
+        }
+      }
+    },
+    "rca_unavailable": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/rca","body":null},
+      "response": {
+        "http_status": 503,
+        "body": {
+          "status": "UNAVAILABLE",
+          "value": null,
+          "error": {
+            "source": "RCA",
+            "code": "LOCAL_READINESS_FAILURE",
+            "retry_disposition": "RETRYABLE",
+            "message": "RCA read temporarily unavailable",
+            "field_path": null
+          }
+        }
+      }
+    },
+    "rca_version": {
+      "request": {
+        "method": "GET",
+        "path": "/api/incidents/INC-contract-01/rca/versions/RCA-version-contract-01",
+        "body": null
+      },
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "version_id": "RCA-version-contract-01",
+            "version_number": 1,
+            "attempt_id": "ATT-contract-01",
+            "role": "CURRENT",
+            "publication_operation_id": "PUB-contract-01",
+            "publication_disposition": "APPLIED",
+            "binding": {
+              "incident_id": "INC-contract-01",
+              "aggregate_id": "RCA-contract-01",
+              "version_id": "RCA-version-contract-01",
+              "evidence_snapshot_id": "ES-contract-01",
+              "evidence_revision_id": "ER-contract-01",
+              "knowledge_snapshot_id": "KS-contract-01"
+            },
+            "provider_id": "fixture-provider",
+            "model_id": "fixture-model",
+            "diagnostic_conclusion": "INCONCLUSIVE",
+            "summary": "Saturation was observed",
+            "severity_assessment": "High severity",
+            "evidence_completeness": "DEGRADED",
+            "knowledge_gap": true,
+            "limitations": ["Metric source was unavailable"],
+            "hypotheses": [
+              {
+                "statement": "Worker saturation may have contributed",
+                "evidential_support": "LOW",
+                "supporting_evidence_ids": ["e1"],
+                "contradicting_evidence_ids": []
+              }
+            ],
+            "evidence_references": [
+              {
+                "reference_id": "e1",
+                "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+                "fact_commitment": "9dff197a71ec47b83a014f7908fab953bca0d65433743eda5f28f59e540e3196",
+                "reference_schema_version": "1",
+                "description": null,
+                "resolved_target": {"kind":"RECORD","identity":"spec013-log-record:fb3b984ae74552e3f208b68b75bbf72858e9f3e64fea8c604d650de0eccb74ed"}
+              },
+              {
+                "reference_id": "e2",
+                "canonical_path": "/event_projections/0",
+                "fact_commitment": "737e39c22d31e8361edd8124841f367e926f9d395a5dc25404ceb6550c69b1c8",
+                "reference_schema_version": "1",
+                "description": null,
+                "resolved_target": {"kind":"EVENT","identity":"EVT-contract-01"}
+              }
+            ],
+            "remediation": [{"description":"Inspect worker queues","source":"MODEL_SUGGESTED","knowledge_reference_ids":[]}],
+            "prevention": [],
+            "validated_result_id": "D-result-contract-01",
+            "try_ordinal": 1
+          },
+          "error": null
+        }
+      }
+    },
+    "sop_references": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/sop-references","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "binding": {
+              "incident_id": "INC-contract-01",
+              "aggregate_id": "RCA-contract-01",
+              "version_id": "RCA-version-contract-01",
+              "evidence_snapshot_id": "ES-contract-01",
+              "evidence_revision_id": "ER-contract-01",
+              "knowledge_snapshot_id": "KS-contract-01"
+            },
+            "retrieval": "NO_MATCH",
+            "snapshot_commitment": "synthetic-snapshot-commitment",
+            "references": []
+          },
+          "error": null
+        }
+      }
+    },
+    "start_work": {
+      "request": {
+        "method": "POST",
+        "path": "/api/incidents/INC-contract-01/start-work",
+        "body": {"workflow_operation_id":"operation-start-01","actor_profile_id":"engineer-a"}
+      },
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "workflow_operation_id": "operation-start-01",
+            "incident_id": "INC-contract-01",
+            "action": "START_WORK",
+            "completion_result": "SUCCEEDED",
+            "resulting_status": "IN_PROGRESS",
+            "result_reference": null,
+            "completed_at": "2026-12-06T02:00:30Z",
+            "resolution": null,
+            "review": null
+          },
+          "error": null
+        }
+      }
+    },
+    "submit_resolution": {
+      "request": {
+        "method": "POST",
+        "path": "/api/incidents/INC-contract-01/resolutions",
+        "body": {
+          "workflow_operation_id": "operation-resolution-01",
+          "actor_profile_id": "engineer-a",
+          "actual_action": "Drain the saturated worker",
+          "resolution_note": "Error rate fell after draining",
+          "sop_followed": "NO",
+          "deviation_reason": "The SOP omits worker drain",
+          "additional_note": null
+        }
+      },
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "workflow_operation_id": "operation-resolution-01",
+            "incident_id": "INC-contract-01",
+            "action": "SUBMIT_RESOLUTION",
+            "completion_result": "SUCCEEDED",
+            "resulting_status": "AWAITING_REVIEW",
+            "result_reference": "RES-contract-01",
+            "completed_at": "2026-12-06T02:01:00Z",
+            "resolution": {
+              "actual_action": "Drain the saturated worker",
+              "resolution_note": "Error rate fell after draining",
+              "sop_followed": "NO",
+              "deviation_reason": "The SOP omits worker drain",
+              "additional_note": null,
+              "incident_id": "INC-contract-01",
+              "resolution_submission_id": "RES-contract-01",
+              "revision": 1,
+              "submitted_by": "engineer-a",
+              "submitted_at": "2026-12-06T02:01:00Z"
+            },
+            "review": null
+          },
+          "error": null
+        }
+      }
+    },
+    "review_attempt": {
+      "request": {
+        "method": "POST",
+        "path": "/api/incidents/INC-contract-01/review-attempts",
+        "body": {
+          "workflow_operation_id": "operation-review-01",
+          "actor_profile_id": "supervisor",
+          "target_resolution_revision": 1,
+          "review_approved": true,
+          "review_note": null,
+          "recovery_verified": false,
+          "recovery_note": "Recovery observation is incomplete"
+        }
+      },
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "workflow_operation_id": "operation-review-01",
+            "incident_id": "INC-contract-01",
+            "action": "REVIEW_ATTEMPT",
+            "completion_result": "SUCCEEDED",
+            "resulting_status": "AWAITING_REVIEW",
+            "result_reference": "REV-contract-01",
+            "completed_at": "2026-12-06T02:02:00Z",
+            "resolution": null,
+            "review": {
+              "review_attempt_id": "REV-contract-01",
+              "incident_id": "INC-contract-01",
+              "resolution_revision": 1,
+              "reviewer": "supervisor",
+              "review_approved": true,
+              "review_note": null,
+              "recovery_verified": false,
+              "recovery_note": "Recovery observation is incomplete",
+              "reviewed_at": "2026-12-06T02:02:00Z"
+            }
+          },
+          "error": null
+        }
+      }
+    },
+    "operation_receipt": {
+      "request": {
+        "method": "GET",
+        "path": "/api/incidents/INC-contract-01/operations/operation-resolution-01",
+        "body": null
+      },
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "workflow_operation_id": "operation-resolution-01",
+            "incident_id": "INC-contract-01",
+            "action": "SUBMIT_RESOLUTION",
+            "completion_result": "SUCCEEDED",
+            "resulting_status": "AWAITING_REVIEW",
+            "result_reference": "RES-contract-01",
+            "completed_at": "2026-12-06T02:01:00Z",
+            "resolution": {
+              "actual_action": "Drain the saturated worker",
+              "resolution_note": "Error rate fell after draining",
+              "sop_followed": "NO",
+              "deviation_reason": "The SOP omits worker drain",
+              "additional_note": null,
+              "incident_id": "INC-contract-01",
+              "resolution_submission_id": "RES-contract-01",
+              "revision": 1,
+              "submitted_by": "engineer-a",
+              "submitted_at": "2026-12-06T02:01:00Z"
+            },
+            "review": null
+          },
+          "error": null
+        }
+      }
+    },
+    "operation_conflict": {
+      "request": {
+        "method": "POST",
+        "path": "/api/incidents/INC-contract-01/resolutions",
+        "body": {
+          "workflow_operation_id": "operation-resolution-01",
+          "actor_profile_id": "engineer-a",
+          "actual_action": "Restart the worker",
+          "resolution_note": "Error rate fell after draining",
+          "sop_followed": "NO",
+          "deviation_reason": "The SOP omits worker drain",
+          "additional_note": null
+        }
+      },
+      "response": {
+        "http_status": 409,
+        "body": {
+          "status": "CONFLICT",
+          "value": null,
+          "error": {
+            "source": "INCIDENT",
+            "code": "WORKFLOW_RECEIPT_CONFLICT",
+            "retry_disposition": "REPAIR_REQUIRED",
+            "message": "The operation identity conflicts with its durable receipt",
+            "field_path": null
+          }
+        }
+      }
+    },
+    "wrong_scope": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/rca/versions/other-version","body":null},
+      "response": {
+        "http_status": 404,
+        "body": {
+          "status": "NOT_FOUND",
+          "value": null,
+          "error": {
+            "source": "PRODUCT",
+            "code": "RESOURCE_NOT_FOUND",
+            "retry_disposition": "NON_RETRYABLE",
+            "message": "No matching scoped resource",
+            "field_path": null
+          }
+        }
+      }
+    },
+    "integrity_failure": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/rca","body":null},
+      "response": {
+        "http_status": 500,
+        "body": {
+          "status": "INTEGRITY_FAILURE",
+          "value": null,
+          "error": {
+            "source": "RCA",
+            "code": "PUBLICATION_EVIDENCE_INCONSISTENCY",
+            "retry_disposition": "REPAIR_REQUIRED",
+            "message": "Current publication evidence is contradictory",
+            "field_path": null
+          }
+        }
+      }
+    },
+    "rca_publication_handoff": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-01/rca","body":null},
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "incident_id": "INC-contract-01",
+            "aggregate_id": "RCA-contract-01",
+            "current": {
+              "version_id": "RCA-version-contract-01",
+              "version_number": 1,
+              "attempt_id": "ATT-contract-01",
+              "role": "CURRENT",
+              "publication_operation_id": "PUB-contract-01",
+              "publication_disposition": "APPLIED",
+              "binding": {
+                "incident_id": "INC-contract-01",
+                "aggregate_id": "RCA-contract-01",
+                "version_id": "RCA-version-contract-01",
+                "evidence_snapshot_id": "ES-contract-01",
+                "evidence_revision_id": "ER-contract-01",
+                "knowledge_snapshot_id": "KS-contract-01"
+              },
+              "provider_id": "fixture-provider",
+              "model_id": "fixture-model",
+              "diagnostic_conclusion": "INCONCLUSIVE",
+              "summary": "Saturation was observed",
+              "severity_assessment": "High severity",
+              "evidence_completeness": "DEGRADED",
+              "knowledge_gap": true,
+              "limitations": ["Metric source was unavailable"],
+              "hypotheses": [
+                {
+                  "statement": "Worker saturation may have contributed",
+                  "evidential_support": "LOW",
+                  "supporting_evidence_ids": ["e1"],
+                  "contradicting_evidence_ids": []
+                }
+              ],
+              "evidence_references": [
+                {
+                  "reference_id": "e1",
+                  "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+                  "fact_commitment": "9dff197a71ec47b83a014f7908fab953bca0d65433743eda5f28f59e540e3196",
+                  "reference_schema_version": "1",
+                  "description": null,
+                  "resolved_target": {"kind":"RECORD","identity":"spec013-log-record:fb3b984ae74552e3f208b68b75bbf72858e9f3e64fea8c604d650de0eccb74ed"}
+                },
+                {
+                  "reference_id": "e2",
+                  "canonical_path": "/event_projections/0",
+                  "fact_commitment": "737e39c22d31e8361edd8124841f367e926f9d395a5dc25404ceb6550c69b1c8",
+                  "reference_schema_version": "1",
+                  "description": null,
+                  "resolved_target": {"kind":"EVENT","identity":"EVT-contract-01"}
+                }
+              ],
+              "remediation": [{"description":"Inspect worker queues","source":"MODEL_SUGGESTED","knowledge_reference_ids":[]}],
+              "prevention": [],
+              "validated_result_id": "D-result-contract-01",
+              "try_ordinal": 1
+            },
+            "freshness": "STALE",
+            "material_evidence_revision_basis": "ER-contract-02",
+            "attempt_kind": "REFRESH",
+            "attempt_phase": "COMPLETED",
+            "attempt_id": "ATT-contract-02",
+            "attempt_error": null,
+            "attempt_status": "CONFIRMED",
+            "history": [
+              {
+                "version_id": "RCA-version-contract-01",
+                "version_number": 1,
+                "attempt_id": "ATT-contract-01",
+                "role": "CURRENT",
+                "publication_operation_id": "PUB-contract-01",
+                "publication_disposition": "APPLIED"
+              },
+              {
+                "version_id": "RCA-version-contract-02",
+                "version_number": 2,
+                "attempt_id": "ATT-contract-02",
+                "role": "COMMITTED_UNPUBLISHED",
+                "publication_operation_id": "PUB-contract-02",
+                "publication_disposition": "A_SIDE_COMMITTED"
+              }
+            ],
+            "pending_publication": {
+              "version_id": "RCA-version-contract-02",
+              "publication_operation_id": "PUB-contract-02",
+              "classification": "SPEC_008_APPLIED_A_INCOMPLETE"
+            }
+          },
+          "error": null
+        }
+      }
+    },
+    "sop_match": {
+      "request": {
+        "method": "GET",
+        "path": "/api/incidents/INC-contract-02/sop-references?version_id=RCA-version-contract-other",
+        "body": null
+      },
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "binding": {
+              "incident_id": "INC-contract-02",
+              "aggregate_id": "RCA-contract-other",
+              "version_id": "RCA-version-contract-other",
+              "evidence_snapshot_id": "ES-contract-other",
+              "evidence_revision_id": "ER-contract-other",
+              "knowledge_snapshot_id": "KS-contract-other"
+            },
+            "retrieval": "MATCH",
+            "snapshot_commitment": "synthetic-match-commitment",
+            "references": [
+              {
+                "reference_id": "sop1",
+                "corpus_id": "corpus-fixture",
+                "index_id": "index-fixture",
+                "document_id": "worker-recovery",
+                "document_version": "1",
+                "section_id": "verify",
+                "chunk_id": "chunk-fixture",
+                "build_id": "build-fixture",
+                "content_commitment": "synthetic-content-commitment",
+                "metadata_commitment": "synthetic-metadata-commitment"
+              }
+            ]
+          },
+          "error": null
+        }
+      }
+    },
+    "rca_sop_backed_version": {
+      "request": {
+        "method": "GET",
+        "path": "/api/incidents/INC-contract-02/rca/versions/RCA-version-contract-other",
+        "body": null
+      },
+      "response": {
+        "http_status": 200,
+        "body": {
+          "status": "FOUND",
+          "value": {
+            "version_id": "RCA-version-contract-other",
+            "version_number": 1,
+            "attempt_id": "ATT-contract-other",
+            "role": "CURRENT",
+            "publication_operation_id": "PUB-contract-other",
+            "publication_disposition": "APPLIED",
+            "binding": {
+              "incident_id": "INC-contract-02",
+              "aggregate_id": "RCA-contract-other",
+              "version_id": "RCA-version-contract-other",
+              "evidence_snapshot_id": "ES-contract-other",
+              "evidence_revision_id": "ER-contract-other",
+              "knowledge_snapshot_id": "KS-contract-other"
+            },
+            "provider_id": "fixture-provider",
+            "model_id": "fixture-model",
+            "diagnostic_conclusion": "INCONCLUSIVE",
+            "summary": "The captured worker queue exceeded its warning threshold",
+            "severity_assessment": "High severity",
+            "evidence_completeness": "DEGRADED",
+            "knowledge_gap": false,
+            "limitations": ["Metric source was unavailable"],
+            "hypotheses": [
+              {
+                "statement": "Worker saturation may have contributed",
+                "evidential_support": "LOW",
+                "supporting_evidence_ids": ["e1"],
+                "contradicting_evidence_ids": []
+              }
+            ],
+            "evidence_references": [
+              {
+                "reference_id": "e1",
+                "canonical_path": "/semantic_evidence/normalized_evidence/LOKI/0",
+                "fact_commitment": "9dff197a71ec47b83a014f7908fab953bca0d65433743eda5f28f59e540e3196",
+                "reference_schema_version": "1",
+                "description": null,
+                "resolved_target": {"kind":"RECORD","identity":"spec013-log-record:fb3b984ae74552e3f208b68b75bbf72858e9f3e64fea8c604d650de0eccb74ed"}
+              }
+            ],
+            "remediation": [
+              {
+                "description": "Verify worker recovery using the approved procedure",
+                "source": "SOP_BACKED",
+                "knowledge_reference_ids": ["sop1"]
+              }
+            ],
+            "prevention": [],
+            "validated_result_id": "D-result-contract-other",
+            "try_ordinal": 1
+          },
+          "error": null
+        }
+      }
+    },
+    "sop_unavailable": {
+      "request": {"method":"GET","path":"/api/incidents/INC-contract-03/sop-references","body":null},
+      "response": {
+        "http_status": 503,
+        "body": {
+          "status": "UNAVAILABLE",
+          "value": null,
+          "error": {
+            "source": "KNOWLEDGE",
+            "code": "RETRIEVAL_UNAVAILABLE",
+            "retry_disposition": null,
+            "message": "The frozen knowledge source was unavailable",
+            "field_path": null
+          }
+        }
+      }
+    }
+  },
+  "candidate_handoff": {
+    "request": {
+      "actual_action": "Drain the saturated worker",
+      "resolution_note": "Error rate fell after draining",
+      "sop_followed": "NO",
+      "deviation_reason": "The SOP omits worker drain",
+      "additional_note": null,
+      "incident_id": "INC-contract-01",
+      "resolution_submission_id": "RES-contract-01",
+      "revision": 1,
+      "submitted_by": "engineer-a",
+      "submitted_at": "2026-12-06T02:01:00Z"
+    },
+    "response": {
+      "status": "FOUND",
+      "value": {"candidate_id":"candidate-contract-01","resolution_submission_id":"RES-contract-01"},
+      "error": null
+    }
+  },
+  "external_mapping": {
+    "incident_id": "INC-contract-01",
+    "target": "JIRA",
+    "mapping": {
+      "status": "FOUND",
+      "value": {
+        "incident_id": "INC-contract-01",
+        "target": "JIRA",
+        "external_id": "jira-contract-01",
+        "display_id": "DEMO-1",
+        "url": "https://jira.example.invalid/browse/DEMO-1"
+      },
+      "error": null
+    },
+    "latest_delivery": {
+      "status": "FOUND",
+      "value": {
+        "incident_id": "INC-contract-01",
+        "target": "JIRA",
+        "delivery_id": "delivery-contract-01",
+        "status": "DELIVERED",
+        "updated_at": "2026-12-06T02:01:00Z",
+        "error": null
+      },
+      "error": null
+    }
+  },
+  "chatops": {
+    "request": {
+      "request_id": "message-contract-01",
+      "incident_id": "INC-contract-01",
+      "thread": {"server_id":"server-contract-01","thread_id":"thread-contract-01","locked":false,"archived":false},
+      "question": "目前有哪些已確認的觀測？"
+    },
+    "response": {
+      "status": "FOUND",
+      "value": {
+        "request_id": "message-contract-01",
+        "incident_id": "INC-contract-01",
+        "thread_id": "thread-contract-01",
+        "answer": "快照記錄到合成測試的 worker 飽和訊息，因果仍未確認。",
+        "citations": [
+          {
+            "incident_id": "INC-contract-01",
+            "version_id": "RCA-version-contract-01",
+            "snapshot_id": "ES-contract-01",
+            "reference_id": "spec013-log-record:fb3b984ae74552e3f208b68b75bbf72858e9f3e64fea8c604d650de0eccb74ed",
+            "source": "EVIDENCE"
+          }
+        ]
+      },
+      "error": null
+    }
+  },
+  "chatops_sop": {
+    "request": {
+      "request_id": "message-contract-02",
+      "incident_id": "INC-contract-02",
+      "thread": {"server_id":"server-contract-01","thread_id":"thread-contract-02","locked":false,"archived":false},
+      "question": "該如何驗證 worker 已恢復？"
+    },
+    "response": {
+      "status": "FOUND",
+      "value": {
+        "request_id": "message-contract-02",
+        "incident_id": "INC-contract-02",
+        "thread_id": "thread-contract-02",
+        "answer": "依 worker-recovery 版本 1 的驗證段落確認恢復。",
+        "citations": [{
+          "incident_id": "INC-contract-02",
+          "version_id": "RCA-version-contract-other",
+          "snapshot_id": "KS-contract-other",
+          "reference_id": "sop1",
+          "source": "SOP"
+        }]
+      },
+      "error": null
+    }
+  }
+}
