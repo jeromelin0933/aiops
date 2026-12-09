@@ -42,7 +42,7 @@ class Reads:
         if self.rca_failure:
             return self.rca_failure
         return contract.Found({
-            "incident_id": incident_id, "freshness": "STALE",
+            "incident_id": incident_id, "aggregate_id": "aggregate", "freshness": "STALE",
             "current": {"binding": BINDING, "version_id": "version",
                         "diagnostic_conclusion": "INCONCLUSIVE"},
             "history": [],
@@ -134,13 +134,13 @@ def test_confirmed_binding_allows_same_scope_selectors():
     reads = Reads()
     provider = CountingProvider((
         ToolCall("ReadRca"),
-        ToolCall("ReadBoundedEvidence", "version", "evidence"),
+        ToolCall("ReadBoundedEvidence", version_id="version"),
         ToolCall("ReadSopReferences", "version"),
     ))
     result = IncidentChatOpsHandler(reads, provider).answer(REQUEST)
     assert result.status == "FOUND"
     assert len(reads.calls) == 4
-    assert reads.calls[2][2]["evidence_snapshot_id"] == "evidence"
+    assert reads.calls[2][2]["version_id"] == "version"
     assert result.value["citations"][0]["snapshot_id"] == "knowledge"
 
 

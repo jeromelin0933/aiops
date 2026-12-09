@@ -1,7 +1,11 @@
 """Incident-scoped ChatOps handoff against the frozen ProductReads port."""
 
+from concurrent.futures import Future
+from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass
+from threading import BoundedSemaphore, Thread
+from time import monotonic
 from typing import Literal, Protocol
 
 from src import product_contracts as contract
@@ -13,6 +17,17 @@ TOOLS: tuple[ToolName, ...] = (
 )
 ITEM_LIMIT = 20
 TOOL_LIMIT = 4
+REQUEST_SECONDS = 30
+MODEL_SECONDS = 12
+CALL_DEADLINE: ContextVar[float] = ContextVar("chatops_call_deadline", default=float("inf"))
+
+
+class InvalidProviderOutput(ValueError):
+    """The provider returned an invalid plan or an ungrounded answer."""
+
+
+class ProviderUnavailable(RuntimeError):
+    """A safe provider code with no upstream message or request content."""
 
 
 @dataclass(frozen=True)
@@ -20,6 +35,7 @@ class ToolCall:
     name: ToolName
     version_id: str | None = None
     snapshot_id: str | None = None
+    latest_capture: bool = False
 
 
 @dataclass(frozen=True)
@@ -45,11 +61,17 @@ class Provider(Protocol):
 
 
 def failure(status: contract.FailureStatus, code: str, message: str) -> contract.Failure:
+    disposition: contract.RetryDisposition = "NON_RETRYABLE"
+    if code in ("PROVIDER_AUTHORIZATION", "PROVIDER_BUDGET"):
+        disposition = "EXTERNAL_AUTHORIZATION_REQUIRED"
+    elif code in ("PROVIDER_CONFIG", "PROVIDER_SDK"):
+        disposition = "REPAIR_REQUIRED"
+    elif status == contract.FailureStatus.UNAVAILABLE:
+        disposition = "RETRYABLE"
     return contract.Failure(status, {
         "source": "CHATOPS",
         "code": code,
-        "retry_disposition": "RETRYABLE" if status == contract.FailureStatus.UNAVAILABLE
-        else "NON_RETRYABLE",
+        "retry_disposition": disposition,
         "message": message,
         "field_path": None,
     })
@@ -59,8 +81,56 @@ class IncidentChatOpsHandler:
     def __init__(self, reads: contract.ProductReads, provider: Provider):
         self._reads = reads
         self._provider = provider
+        self._worker_slots = BoundedSemaphore(4)
 
     def answer(self, request: contract.ChatOpsRequest) -> contract.Result[contract.ChatOpsReply]:
+        deadline = monotonic() + REQUEST_SECONDS
+        try:
+            return self._answer(request, deadline)
+        except TimeoutError:
+            return failure(contract.FailureStatus.UNAVAILABLE, "TIMEOUT", "問答逾時。")
+        except ProviderUnavailable as error:
+            return failure(contract.FailureStatus.UNAVAILABLE, str(error), "問答服務暫不可用。")
+        except InvalidProviderOutput:
+            return failure(contract.FailureStatus.INVALID, "PROVIDER_OUTPUT", "模型輸出無法驗證。")
+
+    def _wait(self, deadline, call, *args, limit=REQUEST_SECONDS):
+        end = min(deadline, monotonic() + limit)
+        if monotonic() >= end:
+            raise TimeoutError
+        if not self._worker_slots.acquire(blocking=False):
+            raise ProviderUnavailable("WORKER_CAPACITY")
+        result = Future()
+
+        def run():
+            deadline_token = CALL_DEADLINE.set(end)
+            try:
+                if monotonic() >= end:
+                    raise TimeoutError
+                value = call(*args)
+            except BaseException as error:
+                self._worker_slots.release()
+                result.set_exception(error)
+            else:
+                self._worker_slots.release()
+                result.set_result(value)
+            finally:
+                CALL_DEADLINE.reset(deadline_token)
+
+        try:
+            Thread(target=run, daemon=True).start()
+        except RuntimeError:
+            self._worker_slots.release()
+            raise ProviderUnavailable("WORKER_CAPACITY") from None
+        remaining = end - monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        value = result.result(timeout=remaining)
+        if monotonic() >= end:
+            raise TimeoutError
+        return value
+
+    def _answer(self, request, deadline):
         if not isinstance(request, dict) or not isinstance(request.get("thread"), dict):
             return failure(contract.FailureStatus.INVALID, "REQUEST", "請求格式錯誤。")
         thread = request["thread"]
@@ -77,7 +147,7 @@ class IncidentChatOpsHandler:
 
         scope = _Scope(self._reads, request["incident_id"])
         incident_call = ToolCall("ReadIncident")
-        incident = scope.read(incident_call)
+        incident = self._wait(deadline, scope.read, incident_call)
         if isinstance(incident.result, contract.Failure):
             return incident.result
         if incident.result.value["status"] == "CLOSED":
@@ -86,12 +156,16 @@ class IncidentChatOpsHandler:
             return failure(contract.FailureStatus.INTEGRITY_FAILURE, "LIFECYCLE", "無法確認事件狀態。")
 
         try:
-            calls = self._provider.select(question, TOOLS)
+            calls = self._wait(deadline, self._provider.select, question, TOOLS, limit=MODEL_SECONDS)
+        except (TimeoutError, ProviderUnavailable, InvalidProviderOutput):
+            raise
         except Exception:
             return failure(contract.FailureStatus.UNAVAILABLE, "PROVIDER_SELECT", "問答服務暫不可用。")
-        if (not isinstance(calls, tuple) or not calls or len(calls) > TOOL_LIMIT
+        if (not isinstance(calls, tuple) or len(calls) > TOOL_LIMIT
                 or not all(_valid_call(call) for call in calls)):
             return failure(contract.FailureStatus.INVALID, "TOOL_PLAN", "工具選擇無效。")
+        if not calls:
+            return failure(contract.FailureStatus.FORBIDDEN, "READ_SCOPE", "僅支援此事件的已確認唯讀資料。")
 
         results = {}
         for call in calls:
@@ -99,7 +173,7 @@ class IncidentChatOpsHandler:
                 continue
             if call != incident_call and len(results.keys() | {incident_call}) >= TOOL_LIMIT:
                 return failure(contract.FailureStatus.INVALID, "TOOL_LIMIT", "超過可用工具次數。")
-            result = incident if call == incident_call else scope.read(call)
+            result = incident if call == incident_call else self._wait(deadline, scope.read, call)
             if isinstance(result.result, contract.Failure) and result.result.error["source"] == "CHATOPS":
                 return result.result
             results[call] = result
@@ -115,7 +189,12 @@ class IncidentChatOpsHandler:
             for item in facts:
                 if item.call.name == "ReadSopReferences" and item.result.value["retrieval"] == "NO_MATCH":
                     limitations.append("本次查詢沒有符合條件的 SOP 參照。")
+                elif item.call.name == "ReadSopReferences" and not item.result.value["references"]:
+                    limitations.append("已讀取知識快照，暫無可供引用的 SOP 段落。")
                 elif item.call.name == "ReadRca":
+                    attempt_error = item.result.value.get("attempt_error")
+                    if attempt_error is not None:
+                        return contract.Failure(contract.FailureStatus.UNAVAILABLE, attempt_error)
                     limitations.append("本次查詢沒有可確認的 RCA 版本。")
             if not limitations:
                 return failure(contract.FailureStatus.INVALID, "ANSWER_GROUNDING", "無法驗證回答來源。")
@@ -123,7 +202,12 @@ class IncidentChatOpsHandler:
 
         try:
             # Keep the authority set independent of mutable data passed to the provider.
-            answer = self._provider.compose(question, facts, tuple(c.copy() for c in citations))
+            answer = self._wait(
+                deadline, self._provider.compose, question, facts,
+                tuple(c.copy() for c in citations), limit=MODEL_SECONDS,
+            )
+        except (TimeoutError, ProviderUnavailable, InvalidProviderOutput):
+            raise
         except Exception:
             return failure(contract.FailureStatus.UNAVAILABLE, "PROVIDER_ANSWER", "問答服務暫不可用。")
         if (not isinstance(answer, Answer) or not isinstance(answer.text, str)
@@ -147,12 +231,15 @@ def _reply(request: contract.ChatOpsRequest, text: str, citations: list[contract
 def _valid_call(call: ToolCall) -> bool:
     if not isinstance(call, ToolCall) or call.name not in TOOLS:
         return False
+    if type(call.latest_capture) is not bool:
+        return False
     if any(value is not None and (not isinstance(value, str) or not value.strip())
            for value in (call.version_id, call.snapshot_id)):
         return False
     if call.name == "ReadBoundedEvidence":
-        return True
-    return call.snapshot_id is None and (call.version_id is None or call.name == "ReadSopReferences")
+        return sum((call.version_id is not None, call.snapshot_id is not None, call.latest_capture)) <= 1
+    return (not call.latest_capture and call.snapshot_id is None
+            and (call.version_id is None or call.name == "ReadSopReferences"))
 
 
 class _Scope:
@@ -160,14 +247,14 @@ class _Scope:
         self.reads = reads
         self.incident_id = incident_id
         self.versions: set[str] = set()
-        self.evidence_snapshots: dict[str, set[str]] = {}
+        self.bindings: dict[str, contract.VersionBinding] = {}
+        self.evidence_snapshots: set[str] = set()
+        self.aggregate_id: str | None = None
+        self.current_version_id: str | None = None
 
     def read(self, call: ToolCall) -> ToolResult:
         if (call.version_id is not None and call.version_id not in self.versions
-                or call.snapshot_id is not None and (
-                    call.snapshot_id not in self.evidence_snapshots
-                    or call.version_id is not None
-                    and call.version_id not in self.evidence_snapshots[call.snapshot_id])):
+                or call.snapshot_id is not None and call.snapshot_id not in self.evidence_snapshots):
             return ToolResult(call, failure(
                 contract.FailureStatus.INVALID, "SELECTOR", "選擇器未在本次事件中確認。",
             ))
@@ -200,24 +287,36 @@ class _Scope:
         if call.name == "ReadBoundedEvidence":
             return self.reads.read_bounded_evidence(
                 self.incident_id, version_id=call.version_id,
-                evidence_snapshot_id=call.snapshot_id, limit=ITEM_LIMIT,
+                evidence_snapshot_id=call.snapshot_id, latest_capture=call.latest_capture,
+                limit=ITEM_LIMIT,
             )
         return self.reads.read_sop_references(self.incident_id, version_id=call.version_id)
 
     def _project_result(self, call: ToolCall, data: dict) -> ToolResult:
         binding = data.get("binding") if call.name == "ReadSopReferences" else data.get("version_binding")
         current = data.get("current") if call.name == "ReadRca" else None
+        known_binding = self.bindings.get(binding["version_id"]) if binding is not None else None
+        current_binding = current["binding"] if current is not None else None
+        known_current = self.bindings.get(current["version_id"]) if current is not None else None
         if (call.name != "ReadSopReferences" and data.get("incident_id") != self.incident_id
                 or call.name == "ReadSopReferences" and binding is None
                 or binding is not None and (
                     binding["incident_id"] != self.incident_id
+                    or self.aggregate_id is not None and binding["aggregate_id"] != self.aggregate_id
+                    or self.current_version_id is not None and call.version_id is None
+                    and binding["version_id"] != self.current_version_id
                     or call.version_id is not None and binding["version_id"] != call.version_id)
                 or call.version_id is not None and binding is None
+                or known_binding is not None and binding != known_binding
                 or current is not None and (
-                    current["binding"]["incident_id"] != self.incident_id
-                    or current["binding"]["version_id"] != current["version_id"])
+                    current_binding["incident_id"] != self.incident_id
+                    or current_binding["version_id"] != current["version_id"]
+                    or current_binding["aggregate_id"] != data["aggregate_id"]
+                    or self.aggregate_id is not None and current_binding["aggregate_id"] != self.aggregate_id
+                    or known_current is not None and current_binding != known_current)
                 or call.name == "ReadBoundedEvidence" and (
                     call.snapshot_id is not None and data["evidence_snapshot_id"] != call.snapshot_id
+                    or (call.snapshot_id is not None or call.latest_capture) != (binding is None)
                     or binding is not None and (
                         binding["evidence_snapshot_id"] != data["evidence_snapshot_id"]
                         or binding["evidence_revision_id"] != data["evidence_revision_id"]))):
@@ -227,19 +326,24 @@ class _Scope:
 
         projected, truncated = _project(call.name, data)
         if call.name == "ReadRca":
-            self.versions.update(row["version_id"] for row in projected["history"])
+            self.versions.update(
+                row["version_id"] for row in projected["history"] if row["role"] == "HISTORICAL"
+            )
             if current is not None:
                 self._remember_binding(current["binding"])
+                self.current_version_id = current["version_id"]
         if binding is not None:
             self._remember_binding(binding)
         if call.name == "ReadBoundedEvidence":
-            self.evidence_snapshots.setdefault(data["evidence_snapshot_id"], set())
+            self.evidence_snapshots.add(data["evidence_snapshot_id"])
         return ToolResult(call, contract.Found(deepcopy(projected)), truncated)
 
     def _remember_binding(self, binding: contract.VersionBinding) -> None:
         version = binding["version_id"]
+        self.aggregate_id = binding["aggregate_id"]
         self.versions.add(version)
-        self.evidence_snapshots.setdefault(binding["evidence_snapshot_id"], set()).add(version)
+        self.bindings[version] = deepcopy(binding)
+        self.evidence_snapshots.add(binding["evidence_snapshot_id"])
 
     def citations(self, facts: tuple[ToolResult, ...]) -> tuple[contract.ChatOpsCitation, ...]:
         result = []
@@ -291,7 +395,7 @@ def _references(name: ToolName, data: dict):
         for event_id in sorted(event_ids):
             yield "INCIDENT", None, None, event_id
     elif name == "ReadRca":
-        versions = {entry["version_id"] for entry in data["history"]}
+        versions = {entry["version_id"] for entry in data["history"] if entry["role"] == "HISTORICAL"}
         if data["current"] is not None:
             versions.add(data["current"]["version_id"])
         for version in sorted(versions):
