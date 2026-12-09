@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from hashlib import sha256
 import logging
 from pathlib import Path
@@ -32,6 +34,12 @@ from llm_generation.google_generation_adapter import (
 )
 from llm_generation.service import GenerationService, ProviderCapability
 from llm_generation.sqlite_store import CandidateDStore
+from product_api.http import ProductHttpServer
+from product_api.runtime import ProductOperations, ProductRuntime, ProductService
+from product_api.rca_reads import RcaReads
+from product_api.service import IncidentReads
+from product_api.workflow import HumanWorkflow
+from product_contracts import CandidateHandoff, DataMode, ExternalMappingReads
 from rca_integration.publication import RcaPublicationCoordinator
 from rca_persistence import SqliteRcaStore
 
@@ -64,16 +72,45 @@ from .worker import (
 
 
 class RuntimeApplication:
-    def __init__(self, worker: RuntimeWorker, stores: tuple[object, ...], *, capture_handles=None) -> None:
+    def __init__(self, worker: RuntimeWorker, stores: tuple[object, ...], *,
+                 capture_handles=None, product_service: ProductService | None = None,
+                 product_http: ProductHttpServer | None = None) -> None:
         self.worker = worker
         self._stores = stores
         self.capture_handles = capture_handles
+        self.product_service = product_service
+        self.product_http = product_http
 
     def run(self, mode: RuntimeWorkerMode):
-        return self.worker.run(mode)
+        if self.product_service is None:
+            return self.worker.run(mode)
+        product = self.product_service.runtime
+        startup_complete = False
+
+        def ready() -> None:
+            nonlocal startup_complete
+            product.start()
+            startup_complete = True
+
+        if self.product_http:
+            self.product_http.start()
+        try:
+            return self.worker.run(mode, on_ready=ready)
+        except Exception:
+            if not startup_complete:
+                product.fail_startup()
+            raise
+        finally:
+            product.begin_drain()
 
     def close(self) -> None:
-        _close_resources(self._stores)
+        resources = self._stores
+        if self.product_service:
+            self.product_service.runtime.begin_drain()
+            resources += (self.product_service,)
+        if self.product_http:
+            resources += (self.product_http,)
+        _close_resources(resources)
 
 
 def _close_resources(resources: tuple[object, ...] | list[object]) -> None:
@@ -153,13 +190,21 @@ class _ClosableGenerationProvider:
             self._delegate = None
 
 
+@dataclass(frozen=True)
+class _NativeRcaReads:
+    artifacts: SqliteRcaStore
+    evidence: SqliteEvidenceStore
+    knowledge_path: Path
+    publication: RcaPublicationCoordinator
+
+
 def _build_rca_host(
     *, config: RuntimeConfig, project_root: Path, incident_store: SqliteIncidentStore,
     incident_manager: IncidentManager, event_store: EventStore,
     work_store: SqliteRuntimeWorkStore, retry: DurableRetryController,
     clock: RuntimeClock, telemetry: StdlibRuntimeTelemetry,
     owned_resources: list[object], knowledge_live_opt_in: bool = False,
-) -> RcaRuntimeHost:
+) -> tuple[RcaRuntimeHost, _NativeRcaReads]:
     """Compose public A/B/C/D/008 ports in the existing Runtime process."""
     rca = config.rca
     if rca is None:
@@ -240,8 +285,9 @@ def _build_rca_host(
         candidate_b=candidate_b, candidate_c=candidate_c,
         continuations=continuations, clock=clock,
         materiality_rule_version=evidence_policy.materiality_rule_versions[0])
+    coordinator = RcaPublicationCoordinator(candidate_a, incident_manager, incident_store)
     publication = RcaPublicationOrchestrator(
-        RcaPublicationCoordinator(candidate_a, incident_manager, incident_store),
+        coordinator,
         continuations, work_store, follow_up, incident_store, candidate_a=candidate_a)
     actions = RcaRuntimeActions(
         incidents=incident_store, candidate_a=candidate_a,
@@ -264,7 +310,7 @@ def _build_rca_host(
         generation_config=generation_config,
         retry_limit=config.retry_limit,
     )
-    return RcaRuntimeHost(
+    host = RcaRuntimeHost(
         incidents=incident_store, candidate_a=candidate_a,
         candidate_b=candidate_b_store,
         candidate_c=_ConfiguredKnowledgeReadiness(candidate_c_store, knowledge_config),
@@ -272,20 +318,31 @@ def _build_rca_host(
         actions=actions, clock=clock, telemetry=telemetry,
         runtime_work_store=work_store,
     )
+    return host, _NativeRcaReads(candidate_a, candidate_b_store, c_path, coordinator)
 
 
 def build_runtime_application(
     config: RuntimeConfig, *, project_root: Path, config_path: Path,
     knowledge_live_opt_in: bool = False,
     capture_stop_binding: CaptureStopBinding | None = None,
+    product_data_mode: DataMode | None = None,
+    product_port: int | None = None,
+    candidate_handoff: CandidateHandoff | None = None,
+    external_mappings: ExternalMappingReads | None = None,
 ) -> RuntimeApplication:
     if type(knowledge_live_opt_in) is not bool:
         raise ValueError("knowledge live opt-in must be explicit boolean")
+    if product_data_mode not in (None, "DEVELOPMENT_TEST", "LIVE_PRODUCT"):
+        raise ValueError("Native Product Runtime requires a live or development data mode")
+    if product_port is not None and (
+        type(product_port) is not int or not 0 <= product_port <= 65535 or product_data_mode is None
+    ):
+        raise ValueError("Product HTTP requires an explicit data mode and a valid loopback port")
     if capture_stop_binding is not None:
         if not isinstance(capture_stop_binding, CaptureStopBinding):
             raise ValueError("capture requires resolved typed execution binding")
-        if config.rca is not None or knowledge_live_opt_in:
-            raise ValueError("capture forbids RCA and knowledge live opt-in")
+        if config.rca is not None or knowledge_live_opt_in or product_data_mode is not None:
+            raise ValueError("capture forbids RCA, Product API, and knowledge live opt-in")
         if (sha256(config_path.read_bytes()).hexdigest() != capture_stop_binding.config_sha256
                 or config != load_runtime_config(config_path)):
             raise ValueError("capture config commitment mismatch")
@@ -379,13 +436,13 @@ def build_runtime_application(
             clock=clock,
         )
         stop = RuntimeStopController()
-        rca_host = (_build_rca_host(
+        rca_host, rca_sources = (_build_rca_host(
             config=config, project_root=project_root,
             incident_store=incident_store, incident_manager=incident_manager,
             event_store=event_store, work_store=work_store, retry=retry,
             clock=clock, telemetry=telemetry, owned_resources=stores_list,
             knowledge_live_opt_in=knowledge_live_opt_in,
-        ) if config.rca is not None else None)
+        ) if config.rca is not None else (None, None))
         core = CorrelationRuntimeCore(
             bootstrap=bootstrap,
             initial_dispatcher=pending,
@@ -403,6 +460,41 @@ def build_runtime_application(
             rca=rca_host,
             capture_stop_binding=capture_stop_binding,
         )
+        native_resources = tuple(stores_list)
+        product_service = product_http = None
+        if product_data_mode is not None:
+            @contextmanager
+            def open_product():
+                with ExitStack() as handles:
+                    # Work, continuation, and C keep thread-affine connections.
+                    # These handles refer to the same authoritative files as SPEC-011.
+                    if rca_sources is None:
+                        rca_reads = RcaReads(incident_store, None, None, None, None)
+                    else:
+                        product_work = handles.enter_context(SqliteRuntimeWorkStore(work_path))
+                        continuations = handles.enter_context(SqliteRcaContinuationStore(work_path))
+                        knowledge = handles.enter_context(SqliteKnowledgeStore(rca_sources.knowledge_path))
+                        rca_reads = RcaReads(
+                            incident_store, rca_sources.artifacts, rca_sources.evidence,
+                            KnowledgeSnapshotService(knowledge, retrieval=None),
+                            rca_sources.publication, continuations=continuations, work=product_work,
+                            subjects=lambda: rca_host.subjects,
+                        )
+                    profiles = set(config.assignment_policy.engineers) | {config.assignment_policy.default_reviewer}
+                    yield ProductOperations(
+                        IncidentReads(incident_store, event_store), rca_reads,
+                        HumanWorkflow(incident_store, incident_manager, clock, profiles,
+                                      product_service.enqueue_candidate),
+                    )
+
+            product_runtime = ProductRuntime(open_product, data_mode=product_data_mode,
+                                             stop_requested=lambda: stop.requested)
+            product_service = ProductService(product_runtime, candidate=candidate_handoff,
+                                             mappings=external_mappings)
+            stores_list.append(product_service)
+            if product_port is not None:
+                product_http = ProductHttpServer(product_service, product_port)
+                stores_list.append(product_http)
         return RuntimeApplication(
             RuntimeWorker(
                 core,
@@ -411,8 +503,9 @@ def build_runtime_application(
                 stop=stop,
                 telemetry=telemetry,
             ),
-            tuple(stores_list),
+            native_resources,
             capture_handles=(core, incident_store, event_store) if capture_stop_binding is not None else None,
+            product_service=product_service, product_http=product_http,
         )
     except BaseException:
         try:
@@ -502,7 +595,11 @@ def main(
     )
     parser.add_argument("--knowledge-live-opt-in", action="store_true",
                         help="Opt into separately authorized guarded Gemini2 queries; never grants LLM authority")
+    parser.add_argument("--product-port", type=int,
+                        help="Serve the Product API on loopback. Use loop.mode=continuous for a persistent listener.")
     args = parser.parse_args(argv)
+    if args.product_port is not None and not 1 <= args.product_port <= 65535:
+        parser.error("--product-port must be between 1 and 65535")
     project_root = Path(__file__).resolve().parents[2]
     config_path = Path(args.config)
     if not config_path.is_absolute():
@@ -515,6 +612,8 @@ def main(
     kwargs = dict(project_root=project_root, config_path=config_path)
     if args.knowledge_live_opt_in:
         kwargs["knowledge_live_opt_in"] = True
+    if args.product_port is not None:
+        kwargs.update(product_port=args.product_port, product_data_mode="LIVE_PRODUCT")
     application = application_factory(config, **kwargs)
     previous: dict[int, object] = {}
 

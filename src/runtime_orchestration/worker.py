@@ -8,7 +8,7 @@ from enum import Enum
 import math
 import re
 from threading import Event
-from typing import Protocol
+from typing import Callable, Protocol
 
 from alert_correlation.state import ResolvedCorrelationState, RetryDisposition
 
@@ -556,10 +556,14 @@ class RuntimeWorker:
     def stop_controller(self) -> RuntimeStopController:
         return self._stop
 
-    def run(self, mode: RuntimeWorkerMode) -> RuntimeWorkerExit:
+    def run(
+        self, mode: RuntimeWorkerMode, *, on_ready: Callable[[], None] | None = None
+    ) -> RuntimeWorkerExit:
         if not isinstance(mode, RuntimeWorkerMode):
             raise TypeError("mode must be RuntimeWorkerMode")
         self._core.startup()
+        if on_ready is not None and not self._stop.requested:
+            on_ready()
         self._telemetry.emit(
             RuntimeTelemetryEvent.READY,
             observed_at=self._clock.now(),
