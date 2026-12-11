@@ -39,6 +39,9 @@ from product_api.runtime import ProductOperations, ProductRuntime, ProductServic
 from product_api.rca_reads import RcaReads
 from product_api.service import IncidentReads
 from product_api.workflow import HumanWorkflow
+from knowledge_candidate.recovery import CandidateRecovery
+from knowledge_candidate.service import CandidateService
+from knowledge_candidate.store import CandidateStore
 from product_contracts import CandidateHandoff, DataMode, ExternalMappingReads
 from rca_integration.publication import RcaPublicationCoordinator
 from rca_persistence import SqliteRcaStore
@@ -74,12 +77,14 @@ from .worker import (
 class RuntimeApplication:
     def __init__(self, worker: RuntimeWorker, stores: tuple[object, ...], *,
                  capture_handles=None, product_service: ProductService | None = None,
-                 product_http: ProductHttpServer | None = None) -> None:
+                 product_http: ProductHttpServer | None = None,
+                 candidate_recovery: CandidateRecovery | None = None) -> None:
         self.worker = worker
         self._stores = stores
         self.capture_handles = capture_handles
         self.product_service = product_service
         self.product_http = product_http
+        self.candidate_recovery = candidate_recovery
 
     def run(self, mode: RuntimeWorkerMode):
         if self.product_service is None:
@@ -91,6 +96,8 @@ class RuntimeApplication:
             nonlocal startup_complete
             product.start()
             startup_complete = True
+            if self.candidate_recovery:
+                self.candidate_recovery.start()
 
         if self.product_http:
             self.product_http.start()
@@ -101,13 +108,21 @@ class RuntimeApplication:
                 product.fail_startup()
             raise
         finally:
+            if self.candidate_recovery:
+                self.candidate_recovery.stop()
             product.begin_drain()
+            if self.candidate_recovery:
+                self.candidate_recovery.close()
 
     def close(self) -> None:
         resources = self._stores
+        if self.candidate_recovery:
+            self.candidate_recovery.stop()
         if self.product_service:
             self.product_service.runtime.begin_drain()
             resources += (self.product_service,)
+        if self.candidate_recovery:
+            self.candidate_recovery.close()
         if self.product_http:
             resources += (self.product_http,)
         _close_resources(resources)
@@ -328,6 +343,7 @@ def build_runtime_application(
     product_data_mode: DataMode | None = None,
     product_port: int | None = None,
     candidate_handoff: CandidateHandoff | None = None,
+    candidate_db: Path | None = None,
     external_mappings: ExternalMappingReads | None = None,
 ) -> RuntimeApplication:
     if type(knowledge_live_opt_in) is not bool:
@@ -462,6 +478,7 @@ def build_runtime_application(
         )
         native_resources = tuple(stores_list)
         product_service = product_http = None
+        candidate_recovery = None
         if product_data_mode is not None:
             @contextmanager
             def open_product():
@@ -489,11 +506,25 @@ def build_runtime_application(
 
             product_runtime = ProductRuntime(open_product, data_mode=product_data_mode,
                                              stop_requested=lambda: stop.requested)
-            product_service = ProductService(product_runtime, candidate=candidate_handoff,
+            candidates = None
+            if product_port is not None:
+                candidate_path = candidate_db or work_path.with_name("knowledge_candidate_store.db")
+                protected = [event_path, state_path, incident_path, shadow_path, work_path, config_path]
+                if config.rca is not None and rca_sources is not None:
+                    protected.extend((local(config.rca.a_store_path), local(config.rca.b_store_path),
+                                      local(config.rca.d_store_path), rca_sources.knowledge_path))
+                if candidate_path.resolve() in {path.resolve() for path in protected}:
+                    logger.error("Candidate DB path conflicts with a protected Runtime file")
+                else:
+                    candidates = CandidateService(CandidateStore(candidate_path))
+            product_service = ProductService(product_runtime, candidate=candidate_handoff or candidates,
                                              mappings=external_mappings)
             stores_list.append(product_service)
+            if candidates is not None:
+                candidates.reads = product_service
+                candidate_recovery = CandidateRecovery(product_service, candidates)
             if product_port is not None:
-                product_http = ProductHttpServer(product_service, product_port)
+                product_http = ProductHttpServer(product_service, product_port, candidate_service=candidates)
                 stores_list.append(product_http)
         return RuntimeApplication(
             RuntimeWorker(
@@ -506,6 +537,7 @@ def build_runtime_application(
             native_resources,
             capture_handles=(core, incident_store, event_store) if capture_stop_binding is not None else None,
             product_service=product_service, product_http=product_http,
+            candidate_recovery=candidate_recovery,
         )
     except BaseException:
         try:
@@ -597,9 +629,13 @@ def main(
                         help="Opt into separately authorized guarded Gemini2 queries; never grants LLM authority")
     parser.add_argument("--product-port", type=int,
                         help="Serve the Product API on loopback. Use loop.mode=continuous for a persistent listener.")
+    parser.add_argument("--candidate-db", type=Path,
+                        help="Candidate SQLite path, defaulting to knowledge_candidate_store.db beside the Runtime work store.")
     args = parser.parse_args(argv)
     if args.product_port is not None and not 1 <= args.product_port <= 65535:
         parser.error("--product-port must be between 1 and 65535")
+    if args.candidate_db is not None and args.product_port is None:
+        parser.error("--candidate-db requires --product-port")
     project_root = Path(__file__).resolve().parents[2]
     config_path = Path(args.config)
     if not config_path.is_absolute():
@@ -614,6 +650,8 @@ def main(
         kwargs["knowledge_live_opt_in"] = True
     if args.product_port is not None:
         kwargs.update(product_port=args.product_port, product_data_mode="LIVE_PRODUCT")
+        if args.candidate_db is not None:
+            kwargs["candidate_db"] = project_root / args.candidate_db
     application = application_factory(config, **kwargs)
     previous: dict[int, object] = {}
 

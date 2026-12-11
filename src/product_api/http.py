@@ -9,6 +9,8 @@ import re
 from threading import Thread
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from dashboard.routes import content as dashboard_content
+from knowledge_candidate.http import dispatch as candidate_dispatch
 from product_contracts import DEFAULT_EVIDENCE_LIMIT, HTTP_STATUS, FailureStatus, ProductService
 
 from .service import failure, invalid, not_found, valid_id
@@ -97,6 +99,8 @@ class _Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == ["api", "health"]:
             _parameters(query, set())
             return service.health()
+        if path[:2] == ["api", "knowledge-candidates"]:
+            return candidate_dispatch(self, method, path[2:], query, _parameters, InvalidRequest)
         if path[:2] != ["api", "incidents"]:
             return not_found()
         if method == "GET" and len(path) == 2:
@@ -131,6 +135,8 @@ class _Handler(BaseHTTPRequestHandler):
         _parameters(query, set())
         if not tail:
             return service.read_incident(incident_id)
+        if tail == ["resolution-revisions"]:
+            return service.list_resolution_revisions(incident_id)
         if tail == ["rca"]:
             return service.read_rca(incident_id)
         if len(tail) == 3 and tail[:2] == ["rca", "versions"]:
@@ -144,6 +150,12 @@ class _Handler(BaseHTTPRequestHandler):
             hosts = self.headers.get_all("Host", [])
             if len(hosts) != 1 or hosts[0].lower() not in self.server.allowed_hosts:
                 raise InvalidRequest("host")
+            if method == "GET":
+                asset = dashboard_content(*_path(self.path))
+                if asset is not None:
+                    mime, payload = asset
+                    self._write_payload(200, payload, mime)
+                    return
             result = self._route(self.server.service, method)
             payload = json.dumps(asdict(result), ensure_ascii=False, allow_nan=False).encode("utf-8")
         except InvalidRequest as exc:
@@ -162,8 +174,12 @@ class _Handler(BaseHTTPRequestHandler):
         self._write_json(HTTP_STATUS[FailureStatus.INVALID], payload)
 
     def _write_json(self, status: int, payload: bytes) -> None:
+        self._write_payload(status, payload, "application/json; charset=utf-8")
+
+    def _write_payload(self, status: int, payload: bytes, mime: str) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", mime)
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -183,8 +199,9 @@ class _Handler(BaseHTTPRequestHandler):
 class ProductHttpServer(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, service: ProductService, port: int) -> None:
+    def __init__(self, service: ProductService, port: int, *, candidate_service=None) -> None:
         self.service = service
+        self.candidate_service = candidate_service
         super().__init__(("127.0.0.1", port), _Handler)
         bound_port = self.server_address[1]
         self.allowed_hosts = {"127.0.0.1", "localhost", f"127.0.0.1:{bound_port}", f"localhost:{bound_port}"}
