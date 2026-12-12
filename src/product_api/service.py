@@ -65,7 +65,7 @@ def resolution_revision(row: ResolutionSubmission) -> ResolutionRevision:
 
 def _summary(row: IncidentRecord) -> IncidentSummary:
     return dict(
-        incident_id=row.incident_id, status=row.status.value, severity=row.severity.value,
+        incident_id=row.incident_id, status=row.status.value, severity=row.severity.name,
         assignee=row.assignee, reviewer=row.reviewer, created_at=utc(row.created_at),
         updated_at=utc(row.updated_at), closed_at=utc(row.closed_at) if row.closed_at else None,
     )

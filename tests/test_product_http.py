@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from http.client import HTTPConnection
 import json
+import pytest
 from pathlib import Path
 from threading import Event
 from time import monotonic, sleep
@@ -57,10 +58,12 @@ class _MappingPort:
         raise AssertionError("Product reads must not initiate delivery")
 
 
-def test_product_http_and_native_clients_share_authority(tmp_path, monkeypatch):
+@pytest.mark.parametrize("severity", ["LOW", "MEDIUM", "HIGH", "CRITICAL"])
+def test_product_http_and_native_clients_share_authority(tmp_path, monkeypatch, severity):
     path, config = _config()
     event = _event("EVT-PRODUCT-HTTP", "brute_force_detected", datetime.now(timezone.utc),
                    source_ip="203.0.113.84")
+    event["severity"] = severity
     EventStore(tmp_path / config.authority_stores.event_store_path).write(event)
     startup_pending, release_startup = Event(), Event()
     candidate_entered, release_candidate = Event(), Event()
@@ -107,9 +110,13 @@ def test_product_http_and_native_clients_share_authority(tmp_path, monkeypatch):
             assert _request(app, "/api/health") == (200, dict(
                 status="FOUND", value=dict(ready=True, data_mode="DEVELOPMENT_TEST"), error=None))
             incident_id = body["value"][0]["incident_id"]
+            assert body["value"][0]["severity"] == severity
+            assert service.list_incidents("active").value[0]["severity"] == severity
             route = f"/api/incidents/{incident_id}"
             code, detail = _request(app, route)
             assert code == 200
+            assert detail["value"]["severity"] == severity
+            assert service.read_incident(incident_id).value["severity"] == severity
             assert detail["value"]["correlated_events"]["value"][0]["event_id"] == "EVT-PRODUCT-HTTP"
             assert detail["value"]["jira"]["value"]["external_id"] == "JIRA-1"
             assert detail["value"]["discord_delivery"]["value"]["status"] == "DELIVERED"
@@ -148,7 +155,10 @@ def test_product_http_and_native_clients_share_authority(tmp_path, monkeypatch):
             assert _request(app, route + "/review-attempts", review)[0] == 400
             code, closed = _request(app, route + "/review-attempts", dict(review, target_resolution_revision=1))
             assert code == 200 and closed["value"]["resulting_status"] == "CLOSED"
-            assert _request(app, "/api/incidents?view=history")[1]["value"][0]["incident_id"] == incident_id
+            history = _request(app, "/api/incidents?view=history")[1]["value"]
+            assert history[0]["incident_id"] == incident_id
+            assert history[0]["severity"] == severity
+            assert service.list_incidents("history").value[0]["severity"] == severity
             assert _request(app, route + "/operations/op%2Fstart") == (200, started)
             release_candidate.set()
             app.worker.stop_controller.request_stop()

@@ -8,6 +8,7 @@
   <script defer src="/dashboard-assets/dashboard.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#dashboard-main">跳至主要內容</a>
   <header>
     <a class="brand" href="/">AIOps 作業台</a>
     <nav aria-label="工作區">
@@ -27,9 +28,9 @@
       <button type="button" id="refresh">重新整理</button>
     </div>
   </header>
-  <main>
+  <main id="dashboard-main" tabindex="-1">
     <p id="health" role="status">正在確認資料來源…</p>
-    <div id="workspace" aria-live="polite"></div>
+    <div id="workspace"></div>
   </main>
 </body>
 </html>
