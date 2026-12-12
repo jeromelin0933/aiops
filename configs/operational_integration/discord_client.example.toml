@@ -1,0 +1,5 @@
+# Local composition values only. No secret belongs in this file.
+# The Host supplies the authenticated Bot user ID from its approved client.
+server_id = "<configured-server-id>"
+max_workers = 4
+max_pending = 8
