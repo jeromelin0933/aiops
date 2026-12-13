@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from src import product_contracts as contract
+import product_contracts as contract
 
 
 STATUS_LABELS = {

@@ -5,10 +5,10 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from src import product_contracts as contract
-from src.incident_chatops import gemini, handler
-from src.incident_chatops.gemini import GeminiProvider, GenerationBudget
-from src.incident_chatops.handler import IncidentChatOpsHandler, ToolCall
+import product_contracts as contract
+from incident_chatops import gemini, handler
+from incident_chatops.gemini import GeminiProvider, GenerationBudget
+from incident_chatops.handler import IncidentChatOpsHandler, ToolCall
 
 from test_handler import BINDING, REQUEST, CountingProvider, Reads
 

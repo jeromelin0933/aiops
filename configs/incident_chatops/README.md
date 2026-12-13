@@ -3,8 +3,8 @@
 由 PM 在既有 Runtime 注入正式 `ProductReads`，並將同步 Handler 交給 SPEC-020 Client 的背景工作入口。
 
 ```python
-from src.incident_chatops.gemini import GeminiProvider, GenerationBudget
-from src.incident_chatops.handler import IncidentChatOpsHandler
+from incident_chatops.gemini import GeminiProvider, GenerationBudget
+from incident_chatops.handler import IncidentChatOpsHandler
 
 budget = GenerationBudget(approved_project_id, approved_model, approved_total_attempts)
 provider = GeminiProvider(budget)

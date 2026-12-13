@@ -8,7 +8,7 @@ from threading import BoundedSemaphore, Thread
 from time import monotonic
 from typing import Literal, Protocol
 
-from src import product_contracts as contract
+import product_contracts as contract
 
 
 ToolName = Literal["ReadIncident", "ReadRca", "ReadBoundedEvidence", "ReadSopReferences"]

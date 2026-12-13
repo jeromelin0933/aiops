@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from src import product_contracts as contract
-from src.incident_chatops.handler import Answer, IncidentChatOpsHandler, ToolCall
+import product_contracts as contract
+from incident_chatops.handler import Answer, IncidentChatOpsHandler, ToolCall
 
 
 EXAMPLES = json.loads(
