@@ -62,9 +62,10 @@ class Provider(Protocol):
 
 def failure(status: contract.FailureStatus, code: str, message: str) -> contract.Failure:
     disposition: contract.RetryDisposition = "NON_RETRYABLE"
-    if code in ("PROVIDER_AUTHORIZATION", "PROVIDER_BUDGET"):
+    if code in ("PROVIDER_AUTHORIZATION", "PROVIDER_BUDGET", "PROVIDER_ACCESS"):
         disposition = "EXTERNAL_AUTHORIZATION_REQUIRED"
-    elif code in ("PROVIDER_CONFIG", "PROVIDER_SDK"):
+    elif code in ("PROVIDER_CONFIG", "PROVIDER_SDK", "PROVIDER_CREDENTIAL",
+                  "PROVIDER_MODEL", "PROVIDER_BAD_REQUEST", "PROVIDER_REQUEST"):
         disposition = "REPAIR_REQUIRED"
     elif status == contract.FailureStatus.UNAVAILABLE:
         disposition = "RETRYABLE"

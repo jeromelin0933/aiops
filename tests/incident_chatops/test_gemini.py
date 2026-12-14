@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from threading import Event
 from types import ModuleType, SimpleNamespace
@@ -27,7 +28,7 @@ def fake_api(monkeypatch):
     monkeypatch.setitem(sys.modules, "google.genai", sdk)
     sdk.types = SimpleNamespace(**dict.fromkeys((
         "HttpOptions", "HttpRetryOptions", "GenerateContentConfig",
-        "AutomaticFunctionCallingConfig",
+        "AutomaticFunctionCallingConfig", "ThinkingConfig",
     ), SimpleNamespace))
     sdk.client = SimpleNamespace(DebugConfig=SimpleNamespace)
 
@@ -51,12 +52,12 @@ def fake_api(monkeypatch):
             assert http.client_args["follow_redirects"] is False
             assert kwargs["config"].max_output_tokens == 800
             assert kwargs["config"].automatic_function_calling.disable is True
-            assert kwargs["model"] == "fixture-model"
+            assert kwargs["model"] == os.environ["CHATOPS_GEMINI_MODEL"]
             for hook in http.client_args["event_hooks"]["request"]:
                 hook(SimpleNamespace(
                     method="POST", url=SimpleNamespace(
                         scheme="https", host="generativelanguage.googleapis.com",
-                        path="/v1beta/models/fixture-model:generateContent",
+                        path=f"/v1beta/models/{kwargs['model']}:generateContent",
                     ),
                 ))
             options_seen.append(kwargs)
@@ -299,3 +300,71 @@ def test_large_fact_prompt_retains_only_citable_cards(fake_api):
     assert 11_500 < len(prompt) <= 12_000
     assert "部分來源已截斷。" in result.value["answer"]
     assert len(result.value["answer"]) <= 1200
+
+
+@pytest.mark.parametrize("error_code, expected", [
+    (400, "PROVIDER_BAD_REQUEST"),
+    (401, "PROVIDER_CREDENTIAL"),
+    (403, "PROVIDER_ACCESS"),
+    (404, "PROVIDER_MODEL"),
+    (429, "PROVIDER_RATE_LIMIT"),
+    (503, "PROVIDER_SERVICE_UNAVAILABLE"),
+    (504, "PROVIDER_GATEWAY_TIMEOUT"),
+])
+def test_http_failure_keeps_only_safe_status_category(fake_api, error_code, expected):
+    class Rejected(RuntimeError):
+        code = error_code
+
+    outputs, options = fake_api
+    outputs.append(Rejected("private upstream payload"))
+    budget = GenerationBudget("fixture-project", "fixture-model", 8)
+    result = IncidentChatOpsHandler(Reads(), GeminiProvider(budget)).answer(REQUEST)
+    assert result.error["code"] == expected
+    assert result.error["source"] == "CHATOPS"
+    assert result.error["retry_disposition"] == {
+        400: "REPAIR_REQUIRED", 401: "REPAIR_REQUIRED",
+        403: "EXTERNAL_AUTHORIZATION_REQUIRED", 404: "REPAIR_REQUIRED",
+    }.get(error_code, "RETRYABLE")
+    assert "private upstream payload" not in str(result.error)
+    assert len(options) == budget.attempts == 1
+
+
+def test_provider_read_timeout_is_distinguished_from_handler_deadline(fake_api):
+    class ReadTimeout(RuntimeError):
+        pass
+
+    outputs, options = fake_api
+    outputs.append(ReadTimeout("private connection details"))
+    budget = GenerationBudget("fixture-project", "fixture-model", 8)
+    result = IncidentChatOpsHandler(Reads(), GeminiProvider(budget)).answer(REQUEST)
+    assert result.error["code"] == "PROVIDER_READ_TIMEOUT"
+    assert len(options) == budget.attempts == 1
+
+
+@pytest.mark.parametrize("model, level", [
+    ("gemini-3.5-flash-lite", "MINIMAL"),
+    ("fixture-model", None),
+])
+def test_thinking_on_both_generations_without_model_switch(fake_api, monkeypatch, model, level):
+    monkeypatch.setenv("CHATOPS_GEMINI_MODEL", model)
+    outputs, options = fake_api
+    outputs.extend([{"tools": ["ReadRca"]}, {"facts": [0]}])
+    budget = GenerationBudget("fixture-project", model, 2)
+    result = IncidentChatOpsHandler(Reads(), GeminiProvider(budget)).answer(REQUEST)
+    assert isinstance(result, contract.Found)
+    assert "STALE" in result.value["answer"] and "INCONCLUSIVE" in result.value["answer"]
+    assert len(options) == budget.attempts == 2
+    for call in options:
+        assert call["model"] == model
+        thinking = getattr(call["config"], "thinking_config", None)
+        assert getattr(thinking, "thinking_level", None) == level
+
+
+def test_expired_local_deadline_stops_before_reservation(fake_api, monkeypatch):
+    _, options = fake_api
+    monkeypatch.setattr(gemini, "monotonic", lambda: float("inf"))
+    budget = GenerationBudget("fixture-project", "fixture-model", 2)
+    result = IncidentChatOpsHandler(Reads(), GeminiProvider(budget)).answer(REQUEST)
+    assert result.error["code"] == "TIMEOUT"
+    assert budget.attempts == 0
+    assert not options

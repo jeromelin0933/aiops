@@ -16,6 +16,31 @@ SDK_VERSION = "2.25.0"
 FACT_CHAR_LIMIT = 12_000
 OUTPUT_TOKEN_LIMIT = 800
 ANSWER_CHAR_LIMIT = 1_200
+THINKING_LEVELS = {
+    "gemini-3.5-flash-lite": "MINIMAL",
+}
+HTTP_FAILURE_CODES = {
+    400: "PROVIDER_BAD_REQUEST",
+    401: "PROVIDER_CREDENTIAL",
+    403: "PROVIDER_ACCESS",
+    404: "PROVIDER_MODEL",
+    408: "PROVIDER_HTTP_TIMEOUT",
+    429: "PROVIDER_RATE_LIMIT",
+    500: "PROVIDER_SERVER_ERROR",
+    502: "PROVIDER_BAD_GATEWAY",
+    503: "PROVIDER_SERVICE_UNAVAILABLE",
+    504: "PROVIDER_GATEWAY_TIMEOUT",
+}
+TRANSPORT_FAILURE_CODES = {
+    "ConnectError": "PROVIDER_CONNECT_ERROR",
+    "ConnectTimeout": "PROVIDER_CONNECT_TIMEOUT",
+    "ReadTimeout": "PROVIDER_READ_TIMEOUT",
+    "WriteTimeout": "PROVIDER_WRITE_TIMEOUT",
+    "PoolTimeout": "PROVIDER_POOL_TIMEOUT",
+    "ProxyError": "PROVIDER_PROXY_ERROR",
+    "RemoteProtocolError": "PROVIDER_PROTOCOL_ERROR",
+    "TimeoutException": "PROVIDER_TRANSPORT_TIMEOUT",
+}
 
 PLAN_SCHEMA = {
     "type": "object",
@@ -153,7 +178,7 @@ class GeminiProvider:
         def count_attempt(request):
             nonlocal dispatched
             if monotonic() >= CALL_DEADLINE.get():
-                raise TimeoutError
+                raise ProviderUnavailable("TIMEOUT")
             if (dispatched or request.method != "POST" or request.url.scheme != "https"
                     or request.url.host != "generativelanguage.googleapis.com"
                     or not request.url.path.endswith(":generateContent")):
@@ -162,6 +187,9 @@ class GeminiProvider:
             dispatched = True
 
         try:
+            options = {}
+            if model in THINKING_LEVELS:
+                options["thinking_config"] = types.ThinkingConfig(thinking_level=THINKING_LEVELS[model])
             with genai.Client(
                 vertexai=False, api_key=key,
                 debug_config=genai.client.DebugConfig(client_mode=None),
@@ -178,6 +206,7 @@ class GeminiProvider:
                         response_json_schema=schema, candidate_count=1,
                         max_output_tokens=OUTPUT_TOKEN_LIMIT,
                         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                        **options,
                     ),
                 )
                 if len(response.candidates or ()) != 1 or response.candidates[0].finish_reason != "STOP":
@@ -188,12 +217,7 @@ class GeminiProvider:
         except ProviderUnavailable:
             raise
         except Exception as error:
-            if (isinstance(error, TimeoutError) or getattr(error, "code", None) in (408, 504)
-                    or type(error).__name__ in {
-                        "TimeoutException", "ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout",
-                    }):
-                raise TimeoutError from None
-            raise ProviderUnavailable("PROVIDER_CALL") from None
+            raise ProviderUnavailable(_failure_code(error)) from None
         try:
             if type(text) is not str or len(text) > 8_000:
                 raise InvalidProviderOutput
@@ -212,6 +236,15 @@ def _unique_object(pairs):
             raise InvalidProviderOutput
         result[key] = value
     return result
+
+
+def _failure_code(error: Exception) -> str:
+    status = getattr(error, "code", None)
+    if type(status) is int and 400 <= status <= 599:
+        return HTTP_FAILURE_CODES.get(status, "PROVIDER_HTTP_ERROR")
+    if isinstance(error, TimeoutError):
+        return "PROVIDER_TRANSPORT_TIMEOUT"
+    return TRANSPORT_FAILURE_CODES.get(type(error).__name__, "PROVIDER_CALL")
 
 
 def _json(value):
