@@ -1,15 +1,18 @@
 # SPEC-020 M1 isolated harness
 
-From the repository root, run:
+From the repository root, run the SPEC-020 isolated suite:
 
 ```powershell
-python -m pytest tests/operational_integration/test_discord_chatops.py -q
+python -m pytest -p no:cacheprovider tests/operational_integration -q
 ```
 
-These tests use synthetic Product Reads, Thread Scope, Handler, and transport
-objects. Their evidence classification is `DEVELOPMENT_TEST`; they establish
-the dispatch boundary and guard behavior only. Discord SDK transport, a real
-Bot, Product 018-B, and Final Host E2E are `NOT_EXECUTED` by this harness.
+These tests use synthetic Product Reads, Thread Scope, Handler, HTTP
+transports, and action adapters. Their evidence classification is
+`DEVELOPMENT_TEST`; they cover the dispatch boundary, SQLite uniqueness and
+restart recovery, Jira/Discord REST request semantics, unknown outcomes,
+retry caps, projection facts, and data mode gates. The concrete REST adapters
+are exercised only through fakes: real accounts, live service calls, Product
+018-B, and Final Host E2E are `NOT_EXECUTED` by this harness.
 
 The Host composition owns the one Discord client and adapts its event callback
 to `InboundMessage`. It calls `await client.on_message(message)` and maps
@@ -17,7 +20,13 @@ to `InboundMessage`. It calls `await client.on_message(message)` and maps
 approved `ChatOpsHandler`, Product Reads, and `DiscordThreadScope`; during
 shutdown call `client.close()`. Do not run a second Bot or Delivery Worker.
 
-The M1 dispatch requires only the existing frozen contracts in
-`src/product_contracts.py`; no shared DTO or SDK dependency is added. The
-client worker bound defaults to 4 workers plus 8 pending jobs. Tune only after
-the PM confirms Host capacity.
+The dispatch uses only frozen contracts in `src/product_contracts.py`; no
+shared DTO or SDK dependency is added. The client worker bound defaults to 4
+workers plus 8 pending jobs. Tune only after the PM confirms Host capacity.
+
+Use an isolated working-tree temp path in restricted environments if pytest's
+system temp directory is inaccessible, for example:
+
+```powershell
+python -m pytest --basetemp=.pytest-m2-local -p no:cacheprovider tests/operational_integration -q
+```

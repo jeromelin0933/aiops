@@ -9,12 +9,13 @@ bounded worker pool so neither can block the gateway event loop.
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import threading
 from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Callable, Protocol
 
 from product_contracts import (
     ChatOpsHandler,
@@ -26,6 +27,8 @@ from product_contracts import (
     Result,
     ThreadContext,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +51,16 @@ class IncidentReads(Protocol):
 class DiscordTransport(Protocol):
     async def read_thread_context(self, server_id: str, thread_id: str) -> Result[ThreadContext]: ...
     async def send_thread_message(self, server_id: str, thread_id: str, content: str) -> None: ...
+
+
+class DurableReplyDispatcher(Protocol):
+    async def dispatch(
+        self,
+        request: ChatOpsRequest,
+        reply: ChatOpsReply,
+        *,
+        before_deliver: Callable[[], bool],
+    ) -> Result[object]: ...
 
 
 class ThreadSendSequencer:
@@ -96,6 +109,7 @@ class DiscordChatOpsClient:
         handler: ChatOpsHandler,
         transport: DiscordTransport,
         sequencer: ThreadSendSequencer | None = None,
+        reply_dispatcher: DurableReplyDispatcher | None = None,
     ) -> None:
         if not settings.server_id or not settings.bot_user_id:
             raise ValueError("server_id and bot_user_id are required")
@@ -107,6 +121,7 @@ class DiscordChatOpsClient:
         self._handler = handler
         self._transport = transport
         self.sequencer = sequencer or ThreadSendSequencer()
+        self._reply_dispatcher = reply_dispatcher
         self._executor = ThreadPoolExecutor(
             max_workers=settings.max_workers, thread_name_prefix="spec020-chatops"
         )
@@ -141,6 +156,7 @@ class DiscordChatOpsClient:
             return False
 
         loop = asyncio.get_running_loop()
+        stage = "resolve_thread_incident"
         send_started = False
         sent = False
         try:
@@ -152,6 +168,7 @@ class DiscordChatOpsClient:
             incident_id, incident = initial
             if incident["status"] == "CLOSED":
                 return False
+            stage = "read_initial_thread_context"
             initial_context = await self._transport.read_thread_context(
                 message.server_id, message.thread_id
             )
@@ -171,9 +188,11 @@ class DiscordChatOpsClient:
                 },
                 "question": question,
             }
+            stage = "run_chatops_handler"
             result = await loop.run_in_executor(self._executor, self._handler.answer, request)
             # Handler latency does not occupy the serialized send sequence.
             async with self.sequencer.sequence(message.thread_id):
+                stage = "recheck_thread_context"
                 current_context = await self._transport.read_thread_context(
                     message.server_id, message.thread_id
                 )
@@ -197,11 +216,48 @@ class DiscordChatOpsClient:
                 reply = result.value
                 if not self._reply_matches(reply, message, incident_id):
                     return False
+                if self._reply_dispatcher is not None:
+                    stage = "dispatch_durable_reply"
+                    def final_guard() -> bool:
+                        context_future = asyncio.run_coroutine_threadsafe(
+                            self._transport.read_thread_context(
+                                message.server_id, message.thread_id
+                            ),
+                            loop,
+                        )
+                        context_result = context_future.result()
+                        if isinstance(context_result, Failure) or not self._context_matches(
+                            context_result.value, message
+                        ):
+                            return False
+                        async def resolve_latest():
+                            return await loop.run_in_executor(
+                                self._executor,
+                                self._resolve_and_read,
+                                message.server_id,
+                                message.thread_id,
+                            )
+
+                        identity_future = asyncio.run_coroutine_threadsafe(resolve_latest(), loop)
+                        latest = identity_future.result()
+                        return bool(
+                            latest
+                            and latest[0] == incident_id
+                            and latest[1]["status"] != "CLOSED"
+                        )
+
+                    durable = await self._reply_dispatcher.dispatch(
+                        request, reply, before_deliver=final_guard
+                    )
+                    if isinstance(durable, Failure):
+                        return False
+                    return durable.value["status"] == "DELIVERED"
                 # Once the external send starts, a raised exception has an
                 # unknown outcome. Keep the ID reserved for this process so a
                 # gateway redelivery cannot create a duplicate reply. Durable
                 # reconciliation across restarts belongs to the M2 store.
                 send_started = True
+                stage = "send_discord_reply"
                 await self._transport.send_thread_message(
                     message.server_id, message.thread_id, reply["answer"]
                 )
@@ -210,6 +266,11 @@ class DiscordChatOpsClient:
         except Exception:
             # Adapter/network/Handler exceptions fail closed; no unguarded
             # fallback reply is emitted.
+            _LOGGER.exception(
+                "Discord ChatOps message failed at stage=%s message_id=%s",
+                stage,
+                message.message_id,
+            )
             return False
         finally:
             # Failures before the external side effect are safe to retry when

@@ -4,7 +4,10 @@ import asyncio
 import threading
 from collections import deque
 
+from operational_integration.delivery import DeliveryOutcome
+from operational_integration.discord_delivery import SqliteChatOpsReplyDispatcher
 from product_contracts import Failure, FailureStatus, Found
+from operational_integration.store import AdapterStore, ExternalMapping
 from operational_integration.discord_chatops import (
     ClientSettings,
     DiscordChatOpsClient,
@@ -111,13 +114,14 @@ def message(**changes):
     return InboundMessage(**values)
 
 
-def client(scope=None, reads=None, handler=None, transport=None, **settings):
+def client(scope=None, reads=None, handler=None, transport=None, reply_dispatcher=None, **settings):
     return DiscordChatOpsClient(
         settings=ClientSettings("server-1", "bot-1", **settings),
         scope=scope or FakeScope(),
         product_reads=reads or FakeReads(),
         handler=handler or FakeHandler(),
         transport=transport or FakeTransport(),
+        reply_dispatcher=reply_dispatcher,
     )
 
 
@@ -327,3 +331,44 @@ def test_worker_capacity_is_bounded_and_loop_remains_responsive():
     finally:
         release.set()
         subject.close()
+
+
+def test_m2_reply_dispatch_is_durable_and_duplicate_request_is_not_resent(tmp_path):
+    store = AdapterStore(tmp_path / "reply.sqlite3")
+    mapping = ExternalMapping(
+        {
+            "incident_id": "inc-1", "target": "DISCORD", "external_id": "thread-1",
+            "display_id": "Incident inc-1", "url": None,
+        },
+        server_id="server-1",
+        thread_id="thread-1",
+    )
+    assert isinstance(store.ensure_mapping(mapping), Found)
+
+    class DurableFake:
+        def __init__(self):
+            self.sent = []
+
+        def deliver(self, record):
+            self.sent.append(record.payload["request_id"])
+            return DeliveryOutcome("DELIVERED", external_id="thread-1")
+
+        def reconcile(self, record):
+            raise AssertionError("successful reply did not require reconciliation")
+
+    adapter = DurableFake()
+    dispatcher = SqliteChatOpsReplyDispatcher(store=store, adapter=adapter)
+    subjects = [
+        client(reply_dispatcher=dispatcher),
+        client(reply_dispatcher=dispatcher),
+    ]
+    try:
+        assert asyncio.run(subjects[0].on_message(message())) is True
+        assert asyncio.run(subjects[1].on_message(message())) is True
+        assert adapter.sent == ["msg-1"]
+        state = store.read_delivery("inc-1", "DISCORD")
+        assert isinstance(state, Found) and state.value["status"] == "DELIVERED"
+    finally:
+        for subject in subjects:
+            subject.close()
+        store.close()
