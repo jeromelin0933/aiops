@@ -62,10 +62,10 @@ Environment: Python 3.14.4; fake Product/provider operations; no Jira or Discord
 network requests. Command:
 
 ```powershell
-python -B -m pytest -p no:cacheprovider --basetemp="$env:TEMP\aiops-spec020-m2-final4-20261214" tests/operational_integration -q
+python -B -m pytest -p no:cacheprovider --basetemp="$env:TEMP\aiops-spec020-postcommit-cdeb7de" tests/operational_integration tests/test_product_contracts.py -q
 ```
 
-Result: **62 passed in 2.15s**.
+Post-commit result: **68 passed, 24 subtests passed in 1.89s**.
 
 The suite covers SQLite uniqueness and restart recovery, retry/reconciliation
 boundaries, Jira/Discord REST request semantics via fake transports, projection
@@ -152,7 +152,6 @@ and Store cleanup.
 An independent read-only review found and blocked one AC issue: Thread creation
 and reconciliation compared the starter message ID with the distinct Discord
 Thread ID. The implementation and regression fixtures were corrected to use
-separate IDs. The focused offline Discord REST suite then passed (6 passed).
-The Reviewer confirmed no other blocker in the requested delivery, scope,
-lifecycle, Host, credential, or file-scope checks; the correction receives the
-Reviewer recheck before delivery is finalized.
+separate IDs. The focused offline Discord REST suite passed (6 passed). The
+Reviewer rechecked the correction and confirmed no other blocker in the
+requested delivery, scope, lifecycle, Host, credential, or file-scope checks.
