@@ -333,8 +333,7 @@ def test_worker_capacity_is_bounded_and_loop_remains_responsive():
         subject.close()
 
 
-def test_m2_reply_dispatch_is_durable_and_duplicate_request_is_not_resent(tmp_path):
-    store = AdapterStore(tmp_path / "reply.sqlite3")
+def ensure_test_mapping(store):
     mapping = ExternalMapping(
         {
             "incident_id": "inc-1", "target": "DISCORD", "external_id": "thread-1",
@@ -344,6 +343,11 @@ def test_m2_reply_dispatch_is_durable_and_duplicate_request_is_not_resent(tmp_pa
         thread_id="thread-1",
     )
     assert isinstance(store.ensure_mapping(mapping), Found)
+
+
+def test_m2_reply_dispatch_is_durable_and_duplicate_request_is_not_resent(tmp_path):
+    store = AdapterStore(tmp_path / "reply.sqlite3")
+    ensure_test_mapping(store)
 
     class DurableFake:
         def __init__(self):
@@ -372,3 +376,127 @@ def test_m2_reply_dispatch_is_durable_and_duplicate_request_is_not_resent(tmp_pa
         for subject in subjects:
             subject.close()
         store.close()
+
+
+def typed_failure(status, code, source="CHATOPS"):
+    result = failure(status)
+    result.error.update(source=source, code=code, message="private upstream detail")
+    return result
+
+
+def test_only_known_handler_failures_get_safe_notices():
+    for status, code, expected in (
+        (FailureStatus.UNAVAILABLE, "TIMEOUT", "逾時"),
+        (FailureStatus.UNAVAILABLE, "PROVIDER_SERVICE_UNAVAILABLE", "暫時"),
+        (FailureStatus.UNAVAILABLE, "PROVIDER_RATE_LIMIT", "額度"),
+        (FailureStatus.UNAVAILABLE, "PROVIDER_CREDENTIAL", "管理人員"),
+        (FailureStatus.INVALID, "ANSWER_GROUNDING", "驗證"),
+        (FailureStatus.FORBIDDEN, "READ_SCOPE", "唯讀"),
+        (FailureStatus.FORBIDDEN, "INCIDENT_CLOSED", None),
+        (FailureStatus.INTEGRITY_FAILURE, "TIMEOUT", None),
+        (FailureStatus.UNAVAILABLE, "PROVIDER_UNKNOWN", None),
+    ):
+        transport = FakeTransport()
+        subject = client(handler=FakeHandler(typed_failure(status, code)), transport=transport)
+        try:
+            assert asyncio.run(subject.on_message(message())) is bool(expected)
+            if expected:
+                (server, thread, text), = transport.sent
+                assert (server, thread) == ("server-1", "thread-1")
+                assert expected in text and "private" not in text and code not in text
+            else:
+                assert not transport.sent
+        finally:
+            subject.close()
+
+
+def test_notice_cannot_bypass_final_scope_or_lifecycle():
+    for changes in (
+        dict(scope=FakeScope(Found("inc-1"), Found("other")),
+             reads=FakeReads(Found(incident()), Found(incident(incident_id="other")))),
+        dict(reads=FakeReads(Found(incident()), Found(incident("CLOSED")))),
+        dict(reads=FakeReads(Found(incident()), Found(incident("UNKNOWN")))),
+    ):
+        transport = FakeTransport()
+        subject = client(handler=FakeHandler(typed_failure(FailureStatus.UNAVAILABLE, "TIMEOUT")),
+                         transport=transport, **changes)
+        try:
+            assert not asyncio.run(subject.on_message(message()))
+            assert not transport.sent
+        finally:
+            subject.close()
+
+
+def test_durable_failure_reuses_frozen_notice_after_restart(tmp_path):
+    class Adapter:
+        def __init__(self):
+            self.payloads = []
+
+        def deliver(self, record):
+            self.payloads.append(record.payload)
+            return DeliveryOutcome("DELIVERED", external_id="reply-1")
+
+    adapter = Adapter()
+    handler = FakeHandler(typed_failure(FailureStatus.UNAVAILABLE, "PROVIDER_GATEWAY_TIMEOUT"))
+    for _ in range(2):
+        store = AdapterStore(tmp_path / "reply.sqlite3")
+        ensure_test_mapping(store)
+        dispatcher = SqliteChatOpsReplyDispatcher(store=store, adapter=adapter)
+        subject = client(handler=handler, reply_dispatcher=dispatcher)
+        try:
+            assert asyncio.run(subject.on_message(message()))
+            assert not asyncio.run(subject.on_message(message()))
+            assert store.count("delivery_obligations") == 1
+        finally:
+            subject.close()
+            store.close()
+    assert len(handler.requests) == 1
+    payload, = adapter.payloads
+    assert payload["request_id"] == "msg-1" and payload["citations"] == []
+    assert "逾時" in payload["answer"] and "private" not in str(payload)
+
+
+def test_pending_reply_skips_generation_and_checks_guard_again(tmp_path):
+    from operational_integration.store import DeliverySpec
+
+    class Adapter:
+        def __init__(self):
+            self.sent = []
+
+        def deliver(self, record):
+            self.sent.append(record.payload["answer"])
+            return DeliveryOutcome("DELIVERED", external_id="reply-1")
+
+    store = AdapterStore(tmp_path / "resume.sqlite3")
+    ensure_test_mapping(store)
+    adapter = Adapter()
+    handler = FakeHandler()
+    dispatcher = SqliteChatOpsReplyDispatcher(store=store, adapter=adapter)
+    store.ensure_obligation(DeliverySpec(
+        incident_id="inc-1", target="DISCORD", action="CHATOPS_REPLY", source_identity="request:msg-1",
+        payload=dict(server_id="server-1", thread_id="thread-1", request_id="msg-1",
+                     incident_id="inc-1", answer="frozen", citations=[]),
+    ))
+    reads = FakeReads(Found(incident()), Found(incident()), Found(incident("CLOSED")))
+    subject = client(handler=handler, reply_dispatcher=dispatcher, reads=reads)
+    resumed = client(handler=handler, reply_dispatcher=dispatcher)
+    try:
+        assert not asyncio.run(subject.on_message(message()))
+        assert not adapter.sent
+        assert asyncio.run(resumed.on_message(message()))
+        assert adapter.sent == ["frozen"] and not handler.requests
+    finally:
+        subject.close()
+        resumed.close()
+        store.close()
+
+
+def test_suppressed_result_does_not_regenerate_on_duplicate_event():
+    handler = FakeHandler(typed_failure(FailureStatus.UNAVAILABLE, "UNRECOGNIZED"))
+    subject = client(handler=handler)
+    try:
+        assert not asyncio.run(subject.on_message(message()))
+        assert not asyncio.run(subject.on_message(message()))
+        assert len(handler.requests) == 1
+    finally:
+        subject.close()

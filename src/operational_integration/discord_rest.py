@@ -21,6 +21,43 @@ from .delivery import DeliveryOutcome, Reconciliation, _error
 from .store import AdapterStore, DeliveryRecord, ExternalMapping
 
 
+def format_chatops_reply(incident_id: str, answer: str, citations: list) -> str | None:
+    """Keep the verified answer and every distinct source together or send neither."""
+    if not isinstance(answer, str) or not answer.strip() or not isinstance(citations, list):
+        return None
+    lines = {}
+    for item in citations:
+        if not isinstance(item, dict) or item.get("incident_id") != incident_id:
+            return None
+        source = item.get("source")
+        version, snapshot, ref = (item.get(k) for k in ("version_id", "snapshot_id", "reference_id"))
+        for key in (incident_id, version, snapshot, ref):
+            if key is not None and (
+                not isinstance(key, str) or not key.strip() or not key.isprintable() or "`" in key
+            ):
+                return None
+        if source == "INCIDENT" and version is None and snapshot is None:
+            line = f"事件 `{ref}`" if ref else ""
+        elif source == "RCA" and version and snapshot is None and ref is None:
+            line = f"RCA 版本 `{version}`"
+        elif source == "EVIDENCE" and snapshot:
+            line = f"證據快照 `{snapshot}`"
+            if ref:
+                line += f"／紀錄 `{ref}`"
+            if version:
+                line += f"／RCA 版本 `{version}`"
+        elif source == "SOP" and version and snapshot and ref:
+            line = f"SOP 參照 `{ref}`／知識快照 `{snapshot}`／RCA 版本 `{version}`"
+        else:
+            return None
+        if line:
+            lines[line] = None
+    if citations:
+        answer += f"\n\n**資料來源** · Incident `{incident_id}`"
+        answer += "".join(f"\n• {line}" for line in lines)
+    return answer if len(answer.encode("utf-16-le")) <= 4000 else None
+
+
 class DiscordHttpResponse(Protocol):
     status_code: int
     headers: Any
@@ -115,7 +152,17 @@ class DiscordRestOperations:
             mapping = self.store.read_thread_mapping(record.incident_id)
             if not isinstance(mapping, Found):
                 return self._failed("DISCORD_THREAD_MAPPING_UNAVAILABLE", "No confirmed Thread mapping is available")
+            if record.action == "CHATOPS_REPLY" and (
+                record.payload.get("server_id") != self.config.server_id
+                or mapping.value.server_id != self.config.server_id
+                or record.payload.get("thread_id") != mapping.value.thread_id
+                or record.payload.get("incident_id") != record.incident_id
+                or record.source_identity != f"request:{record.payload.get('request_id')}"
+            ):
+                return self._failed("DISCORD_REPLY_SCOPE", "Reply destination changed", "NON_RETRYABLE")
             content = self._message_content(record)
+            if content is None:
+                return self._failed("DISCORD_REPLY_INVALID", "Invalid or oversized reply", "NON_RETRYABLE")
             return await self._create_message(record, mapping.value.thread_id, content)
         if record.action in ("LOCK_THREAD", "ARCHIVE_THREAD"):
             mapping = self.store.read_thread_mapping(record.incident_id)
@@ -304,19 +351,10 @@ class DiscordRestOperations:
         )
         return Reconciliation("MATCHED", external_id=thread_id, mapping=mapping)
 
-    def _message_content(self, record: DeliveryRecord) -> str:
+    def _message_content(self, record: DeliveryRecord) -> str | None:
         payload = record.payload
         if record.action == "CHATOPS_REPLY":
-            answer = str(payload.get("answer", ""))
-            citations = payload.get("citations") or []
-            if citations:
-                refs = "; ".join(
-                    f"{item.get('source')}:{item.get('incident_id')}"
-                    + (f"/{item['version_id']}" if item.get("version_id") else "")
-                    for item in citations
-                )
-                answer += f"\n\nSources: {refs}"
-            return answer
+            return format_chatops_reply(record.incident_id, payload.get("answer"), payload.get("citations"))
         if record.action == "CLOSING_SUMMARY":
             lines = [
                 f"Incident {record.incident_id} closed.",

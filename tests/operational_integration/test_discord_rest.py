@@ -230,3 +230,47 @@ def test_closing_summary_lock_and_archive_are_distinct_requests(tmp_path):
         assert archive_http.calls[0][2] == {"archived": True}
     finally:
         store.close()
+
+
+def test_reply_renders_complete_sources_once_without_changing_limits(tmp_path):
+    store = AdapterStore(tmp_path / "sources.sqlite3")
+    try:
+        store.ensure_mapping(ExternalMapping({
+            "incident_id": "INC-1", "target": "DISCORD", "external_id": "thread-1",
+            "display_id": "Incident INC-1", "url": None,
+        }, server_id="server-1", thread_id="thread-1"))
+        http = FakeHttp(Response(200, {"id": "reply-1"}))
+        operations = DiscordRestOperations(config=config(), transport=http, store=store)
+        refs = [
+            dict(source=source, incident_id="INC-1", version_id=v, snapshot_id=s, reference_id=r)
+            for source, v, s, r in (
+                ("INCIDENT", None, None, "event-1"),
+                ("RCA", "version-1", None, None),
+                ("EVIDENCE", None, "latest-snapshot", None),
+                ("EVIDENCE", "version-1", "snapshot-2", "record-1"),
+                ("SOP", "version-1", "knowledge-1", "section-3"),
+            )
+        ]
+        text = "STALE / INCONCLUSIVE / DEGRADED @everyone"
+        payload = dict(answer=text, citations=refs + [refs[-1]], request_id="1",
+                       server_id="server-1", thread_id="thread-1", incident_id="INC-1")
+        record = create_record(store, "CHATOPS_REPLY", payload, "request:1")
+        outcome = asyncio.run(operations.deliver_discord_action(record))
+        assert outcome.disposition == "DELIVERED"
+        assert len(http.calls) == 1
+        body = http.calls[0][2]
+        assert body["allowed_mentions"] == {"parse": []}
+        content = body["content"]
+        assert content.startswith(text)
+        assert content.count("section-3") == 1
+        assert all(key in content for key in (
+            "INC-1", "event-1", "version-1", "snapshot-2", "record-1", "knowledge-1", "latest-snapshot",
+        ))
+        assert "None" not in content
+        for change in ({"thread_id": "other"}, {"citations": [dict(refs[0], incident_id="other")]},
+                       {"answer": "x" * 1999}, {"citations": [dict(refs[-1], snapshot_id=None)]}):
+            invalid = create_record(store, "CHATOPS_REPLY", {**payload, **change}, "request:1")
+            assert asyncio.run(operations.deliver_discord_action(invalid)).disposition == "FAILED"
+        assert len(http.calls) == 1
+    finally:
+        store.close()

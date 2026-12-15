@@ -15,9 +15,11 @@ import threading
 from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Callable, Protocol
+from typing import Protocol
 
 from product_contracts import (
+    ACTIVE_STATUSES,
+    FailureStatus,
     ChatOpsHandler,
     ChatOpsReply,
     ChatOpsRequest,
@@ -28,7 +30,50 @@ from product_contracts import (
     ThreadContext,
 )
 
+from .discord_delivery import DurableReplyDispatcher
+from .discord_rest import format_chatops_reply
+
 _LOGGER = logging.getLogger(__name__)
+
+# Never relay upstream messages, exception details or unrecognized codes to Discord.
+_UNAVAILABLE = {
+    **dict.fromkeys((
+        "TIMEOUT", "PROVIDER_HTTP_TIMEOUT", "PROVIDER_GATEWAY_TIMEOUT",
+        "PROVIDER_CONNECT_TIMEOUT", "PROVIDER_READ_TIMEOUT", "PROVIDER_WRITE_TIMEOUT",
+        "PROVIDER_POOL_TIMEOUT", "PROVIDER_TRANSPORT_TIMEOUT",
+    ), "本次問答等待逾時，暫時無法取得結果。"),
+    **dict.fromkeys((
+        "PROVIDER_SERVICE_UNAVAILABLE", "PROVIDER_SERVER_ERROR", "PROVIDER_BAD_GATEWAY",
+        "PROVIDER_CONNECT_ERROR", "PROVIDER_PROXY_ERROR", "PROVIDER_PROTOCOL_ERROR",
+        "PROVIDER_HTTP_ERROR", "PROVIDER_CALL", "PROVIDER_SELECT", "PROVIDER_ANSWER",
+        "WORKER_CAPACITY",
+    ), "問答服務暫時無法使用。"),
+    **dict.fromkeys((
+        "PROVIDER_CONFIG", "PROVIDER_SDK", "PROVIDER_ACCESS", "PROVIDER_CREDENTIAL",
+        "PROVIDER_MODEL", "PROVIDER_AUTHORIZATION", "PROVIDER_BAD_REQUEST", "PROVIDER_REQUEST",
+    ), "問答服務目前無法使用，請聯絡管理人員。"),
+    "PROVIDER_RATE_LIMIT": "問答服務目前受到使用額度限制。",
+    "PROVIDER_BUDGET": "本次問答可用額度已用完，請聯絡管理人員。",
+    "PRODUCT_READ": "目前無法取得相關資料，暫時無法回答。",
+}
+
+
+def _failure_notice(result: Failure) -> str | None:
+    source, code = result.error["source"], result.error["code"]
+    if source == "PRODUCT" and result.status == FailureStatus.NOT_FOUND and code == "RESOURCE_NOT_FOUND":
+        return "目前找不到可供回答的相關資料。"
+    if source != "CHATOPS":
+        return None
+    if result.status == FailureStatus.UNAVAILABLE:
+        return _UNAVAILABLE.get(code)
+    if result.status == FailureStatus.FORBIDDEN and code == "READ_SCOPE":
+        return "僅支援目前事件的唯讀查詢，請調整問題。"
+    if result.status == FailureStatus.INVALID:
+        if code == "REQUEST":
+            return "請縮短或調整問題後再提出。"
+        if code in ("ANSWER_GROUNDING", "PROVIDER_OUTPUT", "TOOL_PLAN", "TOOL_LIMIT"):
+            return "本次無法驗證回答內容，因此未提供答案。"
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,16 +96,6 @@ class IncidentReads(Protocol):
 class DiscordTransport(Protocol):
     async def read_thread_context(self, server_id: str, thread_id: str) -> Result[ThreadContext]: ...
     async def send_thread_message(self, server_id: str, thread_id: str, content: str) -> None: ...
-
-
-class DurableReplyDispatcher(Protocol):
-    async def dispatch(
-        self,
-        request: ChatOpsRequest,
-        reply: ChatOpsReply,
-        *,
-        before_deliver: Callable[[], bool],
-    ) -> Result[object]: ...
 
 
 class ThreadSendSequencer:
@@ -157,6 +192,7 @@ class DiscordChatOpsClient:
 
         loop = asyncio.get_running_loop()
         stage = "resolve_thread_incident"
+        generation_reserved = False
         send_started = False
         sent = False
         try:
@@ -188,8 +224,16 @@ class DiscordChatOpsClient:
                 },
                 "question": question,
             }
-            stage = "run_chatops_handler"
-            result = await loop.run_in_executor(self._executor, self._handler.answer, request)
+            reply = None
+            if self._reply_dispatcher is not None:
+                stage = "lookup_durable_reply"
+                reply = await loop.run_in_executor(
+                    self._executor, self._reply_dispatcher.existing_reply, request
+                )
+            if reply is None:
+                stage = "run_chatops_handler"
+                generation_reserved = True
+                result = await loop.run_in_executor(self._executor, self._handler.answer, request)
             # Handler latency does not occupy the serialized send sequence.
             async with self.sequencer.sequence(message.thread_id):
                 stage = "recheck_thread_context"
@@ -211,10 +255,21 @@ class DiscordChatOpsClient:
                     return False
                 if latest[0] != incident_id:
                     return False
-                if isinstance(result, Failure):
-                    return False
-                reply = result.value
+                if reply is None:
+                    if isinstance(result, Failure):
+                        notice = _failure_notice(result)
+                        if notice is None:
+                            return False
+                        reply = ChatOpsReply(
+                            request_id=message.message_id, incident_id=incident_id,
+                            thread_id=message.thread_id, answer=notice, citations=[],
+                        )
+                    else:
+                        reply = result.value
                 if not self._reply_matches(reply, message, incident_id):
+                    return False
+                content = format_chatops_reply(incident_id, reply["answer"], reply["citations"])
+                if content is None:
                     return False
                 if self._reply_dispatcher is not None:
                     stage = "dispatch_durable_reply"
@@ -251,7 +306,10 @@ class DiscordChatOpsClient:
                     )
                     if isinstance(durable, Failure):
                         return False
-                    return durable.value["status"] == "DELIVERED"
+                    # A persisted obligation can resume without another generation.
+                    generation_reserved = False
+                    sent = durable.value["status"] == "DELIVERED"
+                    return sent
                 # Once the external send starts, a raised exception has an
                 # unknown outcome. Keep the ID reserved for this process so a
                 # gateway redelivery cannot create a duplicate reply. Durable
@@ -259,7 +317,7 @@ class DiscordChatOpsClient:
                 send_started = True
                 stage = "send_discord_reply"
                 await self._transport.send_thread_message(
-                    message.server_id, message.thread_id, reply["answer"]
+                    message.server_id, message.thread_id, content
                 )
                 sent = True
                 return True
@@ -273,10 +331,9 @@ class DiscordChatOpsClient:
             )
             return False
         finally:
-            # Failures before the external side effect are safe to retry when
-            # Discord redelivers the same message. An ambiguous send remains
-            # reserved until this client stops; M2 will reconcile it durably.
-            if not sent and not send_started:
+            # Before generation a new event can retry. After generation, only
+            # release the ID when a stored obligation can resume without the model.
+            if not generation_reserved and not sent and not send_started:
                 with self._seen_lock:
                     self._seen_ids.discard(message.message_id)
             self._capacity.release()
@@ -289,7 +346,8 @@ class DiscordChatOpsClient:
             return None
         incident_id = scope.value
         incident = self._reads.read_incident(incident_id)
-        if isinstance(incident, Failure) or incident.value["incident_id"] != incident_id:
+        if (isinstance(incident, Failure) or incident.value["incident_id"] != incident_id
+                or incident.value["status"] not in ACTIVE_STATUSES):
             return None
         return incident_id, incident.value
 

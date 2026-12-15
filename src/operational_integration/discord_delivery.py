@@ -12,6 +12,8 @@ from .store import AdapterStore, DeliverySpec
 
 
 class DurableReplyDispatcher(Protocol):
+    def existing_reply(self, request: ChatOpsRequest) -> ChatOpsReply | None: ...
+
     async def dispatch(
         self,
         request: ChatOpsRequest,
@@ -38,6 +40,24 @@ class SqliteChatOpsReplyDispatcher:
         self.store = store
         self.adapter = adapter
         self.coordinator = coordinator or DeliveryCoordinator(store)
+
+    def existing_reply(self, request: ChatOpsRequest) -> ChatOpsReply | None:
+        """Only confirmed absence permits generation. Resume all other states via process()."""
+        record = self.store.find_delivery(
+            request["incident_id"], "DISCORD", "CHATOPS_REPLY", f"request:{request['request_id']}"
+        )
+        if record is None:
+            return None
+        payload = record.payload
+        if (payload["server_id"] != request["thread"]["server_id"]
+                or payload["thread_id"] != request["thread"]["thread_id"]
+                or payload["request_id"] != request["request_id"]
+                or payload["incident_id"] != request["incident_id"]):
+            raise ValueError("Stored reply identity mismatch")
+        return ChatOpsReply(
+            request_id=payload["request_id"], incident_id=payload["incident_id"],
+            thread_id=payload["thread_id"], answer=payload["answer"], citations=payload["citations"],
+        )
 
     async def dispatch(
         self,
