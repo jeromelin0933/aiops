@@ -109,6 +109,9 @@ class DeliveryCoordinator:
         if not record:
             return _failure(FailureStatus.NOT_FOUND, "DELIVERY_NOT_FOUND", "No such delivery obligation")
         with self._key_lock(record.incident_id, record.target):
+            record = self.store.get_record(delivery_id)
+            if not record:
+                return _failure(FailureStatus.NOT_FOUND, "DELIVERY_NOT_FOUND", "No such delivery obligation")
             return self._process_locked(
                 record, adapter, now=now, before_deliver=before_deliver
             )
@@ -200,6 +203,9 @@ class DeliveryCoordinator:
         if record.incident_id != incident_id or record.target != target:
             return _failure(FailureStatus.NOT_FOUND, "DELIVERY_SCOPE_MISMATCH", "No matching scoped delivery")
         with self._key_lock(record.incident_id, record.target):
+            record = self.store.get_record(delivery_id)
+            if not record:
+                return _failure(FailureStatus.NOT_FOUND, "DELIVERY_NOT_FOUND", "No such delivery obligation")
             result = self._reconcile_record(record, adapter, now=now)
         if isinstance(result, Failure):
             return result

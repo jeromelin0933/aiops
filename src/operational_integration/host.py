@@ -12,9 +12,11 @@ import asyncio
 import logging
 import os
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Callable, Mapping
 
 from product_contracts import (
     ChatOpsHandler,
@@ -59,13 +61,17 @@ class OperationalHost:
     jira_operations: JiraRestOperations
     discord_operations: DiscordRestOperations
     adapters: Mapping[DeliveryTarget, ExternalActionAdapter]
+    authorized: Callable[[], bool]
+    delivery_executor: ThreadPoolExecutor
     _closed: bool = False
 
     async def serve_worker(self, stop: asyncio.Event) -> None:
         """Poll on a background thread until the owning Host asks it to stop."""
         while not stop.is_set():
             try:
-                result = await asyncio.to_thread(self.worker.run_once)
+                result = await asyncio.get_running_loop().run_in_executor(
+                    self.delivery_executor, partial(self.worker.run_once, dispatch=self.authorized())
+                )
                 if isinstance(result, Failure):
                     _LOGGER.warning(
                         "SPEC-020 sync pass unavailable code=%s",
@@ -93,8 +99,13 @@ class OperationalHost:
         if self._closed:
             return
         self._closed = True
-        await asyncio.to_thread(self.chatops.close)
-        self.store.close()
+        try:
+            await asyncio.to_thread(self.chatops.close)
+        finally:
+            try:
+                await asyncio.to_thread(self.delivery_executor.shutdown, wait=True)
+            finally:
+                self.store.close()
 
 
 def load_host_settings(path: str | Path) -> dict[str, object]:
@@ -107,6 +118,9 @@ def load_host_settings(path: str | Path) -> dict[str, object]:
     discord = _section(raw, "discord")
     dashboard = _section(raw, "dashboard")
     profiles = _section(raw, "profiles")
+    chatops = raw.get("chatops", {})
+    if not isinstance(chatops, dict):
+        raise ValueError("Host config [chatops] must be a table")
 
     mode = integration.get("data_mode")
     if not isinstance(mode, str) or mode not in _DATA_MODES:
@@ -156,7 +170,33 @@ def load_host_settings(path: str | Path) -> dict[str, object]:
         "discord": discord,
         "dashboard": dashboard,
         "profiles": profiles,
+        "chatops": chatops,
     }
+
+
+class _AuthorizedTransport:
+    def __init__(self, transport, authorized: Callable[[], bool]) -> None:
+        self._transport = transport
+        self._authorized = authorized
+
+    def request(self, *args, **kwargs):
+        if not self._authorized():
+            raise PermissionError("External dispatch is unavailable")
+        return self._transport.request(*args, **kwargs)
+
+
+def dispatch_authorized(product: ProductService, integration: Mapping[str, object]) -> bool:
+    mode = integration["data_mode"]
+    flag = {"DEVELOPMENT_TEST": "allow_development_dispatch",
+            "LIVE_PRODUCT": "allow_live_dispatch"}.get(mode)
+    if flag is None or integration.get(flag) is not True:
+        return False
+    try:
+        health = product.health()
+        return (not isinstance(health, Failure) and health.value.get("ready") is True
+                and health.value.get("data_mode") == mode)
+    except Exception:
+        return False
 
 
 def compose_operational_host(
@@ -167,6 +207,9 @@ def compose_operational_host(
     gateway_transport: DiscordTransport,
     environment: Mapping[str, str] | None = None,
     sequencer: ThreadSendSequencer | None = None,
+    destination_ready: Callable[[], bool] = lambda: True,
+    chatops_ready: Callable[[], bool] = lambda: True,
+    resolved_settings: dict[str, object] | None = None,
 ) -> OperationalHost:
     """Wire SPEC-020 around existing Host-owned Domain and Gateway objects.
 
@@ -174,7 +217,7 @@ def compose_operational_host(
     adapter-owned SQLite file and reads the configured local credentials, but
     sends no HTTP request and starts no worker or Gateway client.
     """
-    settings = load_host_settings(config_path)
+    settings = load_host_settings(config_path) if resolved_settings is None else resolved_settings
     integration = settings["integration"]
     jira_settings = settings["jira"]
     discord_settings = settings["discord"]
@@ -191,8 +234,15 @@ def compose_operational_host(
     _require_env(env, str(jira_settings.get("api_token_env", "JIRA_API_TOKEN")))
     _require_env(env, str(discord_settings.get("bot_token_env", "DISCORD_BOT_TOKEN")))
 
+    def authorized() -> bool:
+        return destination_ready() and dispatch_authorized(product, integration)
+
+    def reply_authorized() -> bool:
+        return chatops_ready() and authorized()
+
     loop = asyncio.get_running_loop()
-    store = AdapterStore(str(integration["adapter_db_path"]))
+    store = AdapterStore(Path(str(integration["adapter_db_path"])).expanduser().resolve())
+    delivery_executor = None
     try:
         projection_config = build_projection_config(
             jira_settings=jira_settings,
@@ -206,9 +256,11 @@ def compose_operational_host(
             store=store,
             environment=environment,
         )
+        jira_operations.transport = _AuthorizedTransport(jira_operations.transport, authorized)
+        discord_operations.transport = _AuthorizedTransport(discord_operations.transport, authorized)
         scope = SqliteDiscordThreadScope(store)
         send_sequencer = sequencer or ThreadSendSequencer()
-        jira_adapter = JiraDeliveryAdapter(jira_operations)
+        jira_adapter = JiraDeliveryAdapter(jira_operations, authorized=authorized)
         discord_adapter = DiscordDeliveryAdapter(
             loop=loop,
             operations=discord_operations,
@@ -217,6 +269,8 @@ def compose_operational_host(
             product_reads=product,
             sequencer=send_sequencer,
             server_id=str(discord_settings["server_id"]),
+            authorized=authorized,
+            reply_authorized=reply_authorized,
         )
         adapters: dict[DeliveryTarget, ExternalActionAdapter] = {
             "JIRA": jira_adapter,
@@ -228,15 +282,20 @@ def compose_operational_host(
             config=projection_config,
             adapters=adapters,
             allow_development_dispatch=bool(
-                integration["allow_development_dispatch"]
+                integration.get("allow_development_dispatch", False)
             ),
-            allow_live_dispatch=bool(integration["allow_live_dispatch"]),
+            allow_live_dispatch=bool(integration.get("allow_live_dispatch", False)),
             expected_data_mode=str(integration["data_mode"]),
         )
+        # The synchronous coordinator can wait for async REST and Product reads.
+        # Reserve the default executor for that loop-side work.
+        delivery_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="prd005-delivery")
         reply_dispatcher = SqliteChatOpsReplyDispatcher(
             store=store,
             adapter=discord_adapter,
             coordinator=worker.coordinator,
+            authorized=reply_authorized,
+            executor=delivery_executor,
         )
         chatops = DiscordChatOpsClient(
             settings=ClientSettings(
@@ -249,8 +308,11 @@ def compose_operational_host(
             transport=gateway_transport,
             sequencer=send_sequencer,
             reply_dispatcher=reply_dispatcher,
+            authorized=reply_authorized,
         )
-        external_delivery = SqliteExternalDelivery(store, adapters)
+        external_delivery = SqliteExternalDelivery(
+            store, adapters, coordinator=worker.coordinator, authorized=authorized
+        )
         return OperationalHost(
             store=store,
             worker=worker,
@@ -263,8 +325,12 @@ def compose_operational_host(
             jira_operations=jira_operations,
             discord_operations=discord_operations,
             adapters=adapters,
+            authorized=authorized,
+            delivery_executor=delivery_executor,
         )
-    except Exception:
+    except BaseException:
+        if delivery_executor is not None:
+            delivery_executor.shutdown()
         store.close()
         raise
 

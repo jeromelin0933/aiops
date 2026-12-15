@@ -12,7 +12,7 @@ import asyncio
 import logging
 import re
 import threading
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Protocol
@@ -145,6 +145,7 @@ class DiscordChatOpsClient:
         transport: DiscordTransport,
         sequencer: ThreadSendSequencer | None = None,
         reply_dispatcher: DurableReplyDispatcher | None = None,
+        authorized=lambda: True,
     ) -> None:
         if not settings.server_id or not settings.bot_user_id:
             raise ValueError("server_id and bot_user_id are required")
@@ -157,6 +158,7 @@ class DiscordChatOpsClient:
         self._transport = transport
         self.sequencer = sequencer or ThreadSendSequencer()
         self._reply_dispatcher = reply_dispatcher
+        self._authorized = authorized
         self._executor = ThreadPoolExecutor(
             max_workers=settings.max_workers, thread_name_prefix="spec020-chatops"
         )
@@ -167,7 +169,8 @@ class DiscordChatOpsClient:
     async def on_message(self, message: InboundMessage) -> bool:
         """Handle one event; return True only when a guarded reply was sent."""
         if (
-            message.server_id != self._settings.server_id
+            not self._authorized()
+            or message.server_id != self._settings.server_id
             or message.author_is_bot
             or message.author_id == self._settings.bot_user_id
             or self._settings.bot_user_id not in message.mentions
@@ -205,6 +208,8 @@ class DiscordChatOpsClient:
             if incident["status"] == "CLOSED":
                 return False
             stage = "read_initial_thread_context"
+            if not self._authorized():
+                return False
             initial_context = await self._transport.read_thread_context(
                 message.server_id, message.thread_id
             )
@@ -232,10 +237,23 @@ class DiscordChatOpsClient:
                 )
             if reply is None:
                 stage = "run_chatops_handler"
+                def answer_if_authorized():
+                    if not self._authorized():
+                        return None
+                    return self._handler.answer(request)
+
                 generation_reserved = True
-                result = await loop.run_in_executor(self._executor, self._handler.answer, request)
+                result = await loop.run_in_executor(self._executor, answer_if_authorized)
+                if result is None:
+                    generation_reserved = False
+                    return False
             # Handler latency does not occupy the serialized send sequence.
-            async with self.sequencer.sequence(message.thread_id):
+            # Durable sends acquire the coordinator first, then sequence at the adapter.
+            sequence = (self.sequencer.sequence(message.thread_id)
+                        if self._reply_dispatcher is None else nullcontext())
+            async with sequence:
+                if not self._authorized():
+                    return False
                 stage = "recheck_thread_context"
                 current_context = await self._transport.read_thread_context(
                     message.server_id, message.thread_id
@@ -274,13 +292,15 @@ class DiscordChatOpsClient:
                 if self._reply_dispatcher is not None:
                     stage = "dispatch_durable_reply"
                     def final_guard() -> bool:
+                        if not self._authorized():
+                            return False
                         context_future = asyncio.run_coroutine_threadsafe(
                             self._transport.read_thread_context(
                                 message.server_id, message.thread_id
                             ),
                             loop,
                         )
-                        context_result = context_future.result()
+                        context_result = context_future.result(timeout=30)
                         if isinstance(context_result, Failure) or not self._context_matches(
                             context_result.value, message
                         ):
@@ -294,7 +314,7 @@ class DiscordChatOpsClient:
                             )
 
                         identity_future = asyncio.run_coroutine_threadsafe(resolve_latest(), loop)
-                        latest = identity_future.result()
+                        latest = identity_future.result(timeout=30)
                         return bool(
                             latest
                             and latest[0] == incident_id
@@ -314,6 +334,8 @@ class DiscordChatOpsClient:
                 # unknown outcome. Keep the ID reserved for this process so a
                 # gateway redelivery cannot create a duplicate reply. Durable
                 # reconciliation across restarts belongs to the M2 store.
+                if not self._authorized():
+                    return False
                 send_started = True
                 stage = "send_discord_reply"
                 await self._transport.send_thread_message(

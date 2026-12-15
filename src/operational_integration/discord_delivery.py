@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import Executor
+from functools import partial
 from typing import Callable, Protocol
 
 from product_contracts import ChatOpsReply, ChatOpsRequest, DeliveryState, Failure, FailureStatus, Result
@@ -26,8 +28,8 @@ class DurableReplyDispatcher(Protocol):
 class SqliteChatOpsReplyDispatcher:
     """Persist a reply obligation before handing it to the Discord adapter.
 
-    The caller (DiscordChatOpsClient) owns the shared ThreadSendSequencer slot
-    while this awaits the bounded/background delivery coordinator.
+    The coordinator owns the durable attempt before the Discord adapter takes
+    the shared ThreadSendSequencer slot.
     """
 
     def __init__(
@@ -36,9 +38,13 @@ class SqliteChatOpsReplyDispatcher:
         store: AdapterStore,
         adapter: ExternalActionAdapter,
         coordinator: DeliveryCoordinator | None = None,
+        authorized=lambda: True,
+        executor: Executor | None = None,
     ) -> None:
         self.store = store
         self.adapter = adapter
+        self._authorized = authorized
+        self._executor = executor
         self.coordinator = coordinator or DeliveryCoordinator(store)
 
     def existing_reply(self, request: ChatOpsRequest) -> ChatOpsReply | None:
@@ -66,6 +72,17 @@ class SqliteChatOpsReplyDispatcher:
         *,
         before_deliver: Callable[[], bool],
     ) -> Result[DeliveryState]:
+        if not self._authorized():
+            return Failure(
+                FailureStatus.UNAVAILABLE,
+                {
+                    "source": "DISCORD_DELIVERY",
+                    "code": "DISPATCH_NOT_AUTHORIZED",
+                    "retry_disposition": "REPAIR_REQUIRED",
+                    "message": "External dispatch is unavailable.",
+                    "field_path": None,
+                },
+            )
         if (
             request["request_id"] != reply["request_id"]
             or request["incident_id"] != reply["incident_id"]
@@ -81,23 +98,23 @@ class SqliteChatOpsReplyDispatcher:
                     "field_path": None,
                 },
             )
+        obligation = DeliverySpec(
+            incident_id=request["incident_id"],
+            target="DISCORD",
+            action="CHATOPS_REPLY",
+            source_identity=f"request:{request['request_id']}",
+            payload={
+                "server_id": request["thread"]["server_id"],
+                "thread_id": request["thread"]["thread_id"],
+                "request_id": request["request_id"],
+                "incident_id": request["incident_id"],
+                "answer": reply["answer"],
+                "citations": reply["citations"],
+            },
+        )
+        loop = asyncio.get_running_loop()
         try:
-            record = self.store.ensure_obligation(
-                DeliverySpec(
-                    incident_id=request["incident_id"],
-                    target="DISCORD",
-                    action="CHATOPS_REPLY",
-                    source_identity=f"request:{request['request_id']}",
-                    payload={
-                        "server_id": request["thread"]["server_id"],
-                        "thread_id": request["thread"]["thread_id"],
-                        "request_id": request["request_id"],
-                        "incident_id": request["incident_id"],
-                        "answer": reply["answer"],
-                        "citations": reply["citations"],
-                    },
-                )
-            )
+            record = await loop.run_in_executor(self._executor, self.store.ensure_obligation, obligation)
         except (OSError, ValueError):
             return Failure(
                 FailureStatus.UNAVAILABLE,
@@ -110,12 +127,9 @@ class SqliteChatOpsReplyDispatcher:
                 },
             )
         try:
-            return await asyncio.to_thread(
-                self.coordinator.process,
-                record.delivery_id,
-                self.adapter,
-                before_deliver=lambda _record: before_deliver(),
-            )
+            process = partial(self.coordinator.process, record.delivery_id, self.adapter,
+                              before_deliver=lambda _record: before_deliver())
+            return await loop.run_in_executor(self._executor, process)
         except Exception as exc:
             return Failure(
                 FailureStatus.UNAVAILABLE,

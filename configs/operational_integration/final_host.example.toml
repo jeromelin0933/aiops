@@ -30,8 +30,8 @@ channel_id = "<channel-id>"
 bot_user_id = "<verified-bot-user-id>"
 
 [dashboard]
-base_url = "http://localhost:<port>"
-detail_path = "<PM-confirmed-path>/{incident_id}"
+base_url = "http://localhost:8765"
+detail_path = "/incidents/{incident_id}"
 
 [profiles]
 # Map frozen Domain actor profile IDs to verified Jira accountId values.
@@ -39,3 +39,7 @@ detail_path = "<PM-confirmed-path>/{incident_id}"
 "engineer-b" = "<jira-account-id>"
 "engineer-c" = "<jira-account-id>"
 supervisor = "<jira-account-id>"
+
+[chatops]
+project = ""
+remaining_generation_attempts = 0

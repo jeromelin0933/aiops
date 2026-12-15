@@ -1,5 +1,75 @@
 # SPEC-020 M2 Host configuration
 
+
+## PRD-005 single Runtime on the Knowledge Host
+
+Use the PM-approved candidate checkout and the existing Knowledge Host Python
+and continuous Runtime YAML. Keep the approved Native SQLite stores and
+Active ChromaDB in place. If needed, install only the approved Gateway pin in
+the existing environment after PM approves installation:
+
+```powershell
+& $RuntimePython -m pip install 'discord.py==2.7.1'
+& $RuntimePython -m pip show discord.py google-genai chromadb
+```
+
+Copy the example TOML to an untracked local path. Use an absolute, dedicated,
+persistent adapter SQLite path outside the Knowledge index and separate from
+all Native and Candidate stores. Retain the same adapter database across
+restarts. Point Jira settings at the approved Cloud site, Project key and
+Issue Type ID, then enter the verified status and transition IDs for To Do,
+In Progress, Waiting for Review and Done. Map each of the four profile IDs
+to its Jira accountId. Set JIRA_SERVICE_ID and JIRA_API_TOKEN only in the local
+process environment.
+
+Configure the approved Discord Server, regular guild text channel and Bot
+ID. The bot needs guild and guild-message events, Message Content Intent,
+channel/history access, send, create public threads, thread send and manage
+threads. The channel receives the durable Created notification, which starts
+each Incident's thread. Set DISCORD_BOT_TOKEN locally. Use one Bot process
+with exclusive ownership of the configured adapter database.
+
+The formal CLI configures Product as LIVE_PRODUCT. Leave both dispatch flags
+false for local inspection. Set allow_live_dispatch=true only after PM
+authorizes the identified destinations and real side effects. Development
+validation uses DEVELOPMENT_TEST on the Native builder with an isolated
+destination and its separate authorization. Recorded data uses the existing
+read-only presentation path. The Operational composer requires Jira/Discord
+local settings before opening its ledger. A failure leaves Product and RCA
+running and mapping reads unavailable.
+
+ChatOps uses its own Project, local CHATOPS_GEMINI_API_KEY and
+CHATOPS_GEMINI_MODEL=gemini-3.5-flash-lite. Keep remaining_generation_attempts
+at 0 until PM approves the amount. Then enter the approved Project and
+remaining authorized generation attempts in [chatops]. Each reserved
+SDK invocation attempt counts even if its result times out, so carry
+forward only the remaining authorization using the logged attempt count.
+Local readiness does not verify remote access, billing or remaining quota.
+With no ready Provider, the Runtime suppresses questions and preserves
+authorized Jira/Discord operational sync.
+
+Run only after the corresponding Host authorization. Use the approved Runtime
+YAML and Operational TOML absolute paths:
+
+```powershell
+& $RuntimePython scripts/run_correlation_runtime.py --config $RuntimeYaml --product-port 8765 --operational-config $OperationalToml
+```
+
+The Product listener is loopback. Confirm the port, configured Dashboard base
+URL and /incidents/{incident_id} route. The projector percent-encodes the ID.
+Check Product readiness and the Operational/Gateway status separately.
+Operational startup failure or lost Gateway readiness leaves the Product
+available and suppresses new external work. Gateway reconnect is disabled
+for the demo. If disconnected, stop the Runtime cleanly, verify destination
+and network, then restart only with the existing authorization and remaining
+budget. Stop using Ctrl+C in the owning terminal and wait for the process to
+exit. Keep the ledger and reconcile unknown deliveries before replay.
+
+If live service is unavailable, use the existing recorded presentation or
+approved recording with its data mode and capture date visible. Preserve
+closed Incidents and the existing knowledge index.
+
+
 `final_host.example.toml` is a placeholder template, not a ready-to-run Host
 configuration. Keep the real local copy, credentials, and adapter database out
 of Git. Provider code accepts explicit in-memory transports; it does not read
@@ -157,10 +227,8 @@ exact Thread. It uses the shared SPEC-020 dispatch guard with a synthetic
 Incident and Fake Handler; its reply confirms transport and basic scope/lifecycle
 guarding only. It does not connect the real Product Service or SPEC-021 Handler.
 
-The optional `discord.py` SDK is needed only to run this Gateway test harness;
-it is not added to shared requirements or the production Host dependencies.
-It requires Python 3.11 or newer and can be installed in the intended local
-Python environment with `python -m pip install discord.py`. Enable the Bot
+The harness and the formal Gateway use the same `discord.py==2.7.1` pin.
+The harness runs separately only in an isolated test destination. Enable the Bot
 application's Message Content Intent, and configure
 `DISCORD_BOT_TOKEN` in the local process environment through the Host's approved
 secret handling. Never put the token in TOML, a command line, or Git.

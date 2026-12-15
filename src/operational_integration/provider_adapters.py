@@ -9,7 +9,8 @@ Host-owned Bot identity and validates scope/lifecycle before each Thread send.
 from __future__ import annotations
 
 import asyncio
-from concurrent.futures import Future
+from concurrent.futures import Future, TimeoutError
+from threading import Event
 from typing import Protocol
 
 from product_contracts import (
@@ -53,15 +54,20 @@ def _known_failure(code: str, message: str, disposition="NON_RETRYABLE") -> Deli
 class JiraDeliveryAdapter:
     """Action boundary for a verified Jira API client; it never changes Domain."""
 
-    def __init__(self, operations: JiraOperations) -> None:
+    def __init__(self, operations: JiraOperations, *, authorized=lambda: True) -> None:
         self.operations = operations
+        self.authorized = authorized
 
     def deliver(self, record: DeliveryRecord) -> DeliveryOutcome:
+        if not self.authorized():
+            return _known_failure("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable", "REPAIR_REQUIRED")
         if record.target != "JIRA":
             return _known_failure("JIRA_TARGET_MISMATCH", "Jira adapter received a non-Jira obligation")
         return self.operations.deliver_jira_action(record)
 
     def reconcile(self, record: DeliveryRecord) -> Reconciliation:
+        if not self.authorized():
+            return Reconciliation("UNKNOWN", error=_error("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable"))
         if record.target != "JIRA":
             return Reconciliation("AMBIGUOUS", error=_error("JIRA_TARGET_MISMATCH", "Jira adapter received a non-Jira obligation"))
         return self.operations.reconcile_jira_action(record)
@@ -72,8 +78,8 @@ class DiscordDeliveryAdapter:
 
     `deliver` is called by the background delivery worker, never the event
     loop. Every mapped-thread action is serialized with the same
-    ThreadSendSequencer used by DiscordChatOpsClient. CHATOPS_REPLY is already
-    inside that sequence when dispatched by DurableReplyDispatcher.
+    ThreadSendSequencer used by DiscordChatOpsClient. Durable replies take
+    the same coordinator-then-sequencer path as lifecycle messages.
     """
 
     _CLOSING_ACTIONS = {"CLOSING_SUMMARY", "LOCK_THREAD", "ARCHIVE_THREAD"}
@@ -88,6 +94,9 @@ class DiscordDeliveryAdapter:
         product_reads: ProductReads,
         sequencer,
         server_id: str,
+        authorized=lambda: True,
+        reply_authorized=None,
+        wait_seconds: float = 45,
     ) -> None:
         self.loop = loop
         self.operations = operations
@@ -96,15 +105,22 @@ class DiscordDeliveryAdapter:
         self.product_reads = product_reads
         self.sequencer = sequencer
         self.server_id = server_id
+        self.authorized = authorized
+        self.reply_authorized = reply_authorized or authorized
+        self.wait_seconds = wait_seconds
+        self._timed_out = Event()
+        self._pending = set()
 
     def deliver(self, record: DeliveryRecord) -> DeliveryOutcome:
+        if not self._can_dispatch(record):
+            return _known_failure("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable", "REPAIR_REQUIRED")
         if record.target != "DISCORD":
             return _known_failure("DISCORD_TARGET_MISMATCH", "Discord adapter received a non-Discord obligation")
         try:
             future: Future[DeliveryOutcome] = asyncio.run_coroutine_threadsafe(
-                self._deliver_on_loop(record), self.loop
+                self._track(self._deliver_on_loop, record), self.loop
             )
-            return future.result()
+            return self._wait(future)
         except Exception as exc:
             return DeliveryOutcome(
                 "OUTCOME_UNKNOWN",
@@ -113,6 +129,43 @@ class DiscordDeliveryAdapter:
                     f"{type(exc).__name__} during Discord dispatch; reconcile before retry",
                 ),
             )
+
+    async def _track(self, operation, record):
+        task = asyncio.current_task()
+        self._pending.add(task)
+        try:
+            return await operation(record)
+        finally:
+            self._pending.discard(task)
+
+    async def drain(self):
+        if not self._pending:
+            return
+        _, pending = await asyncio.wait(tuple(self._pending), timeout=self.wait_seconds)
+        for task in pending:
+            task.cancel()
+        if pending:
+            # REST executor calls use their own socket timeout. Cancelling the
+            # coroutine prevents further work, but does not undo HTTP already sent.
+            await asyncio.gather(*pending, return_exceptions=True)
+
+    async def _reconcile_on_loop(self, record):
+        if not self._can_dispatch(record):
+            return Reconciliation("UNKNOWN", error=_error("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable"))
+        return await self.operations.reconcile_discord_action(record)
+
+    def _can_dispatch(self, record: DeliveryRecord) -> bool:
+        authorize = self.reply_authorized if record.action == "CHATOPS_REPLY" else self.authorized
+        return not self._timed_out.is_set() and authorize()
+
+    def _wait(self, future):
+        try:
+            return future.result(timeout=self.wait_seconds)
+        except TimeoutError:
+            # A late request may still complete. Fail closed until restart rather
+            # than race reconciliation or a successor with that known uncertainty.
+            self._timed_out.set()
+            raise
 
     async def _deliver_on_loop(self, record: DeliveryRecord) -> DeliveryOutcome:
         if record.action in ("CREATED_NOTIFICATION", "CREATE_THREAD"):
@@ -143,6 +196,8 @@ class DiscordDeliveryAdapter:
             )
             if isinstance(incident, Failure) or incident.value["incident_id"] != record.incident_id:
                 return _known_failure("DISCORD_BOOTSTRAP_INCIDENT_UNAVAILABLE", "Authoritative Incident could not be confirmed", "REPAIR_REQUIRED")
+            if not self._can_dispatch(record):
+                return _known_failure("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable", "REPAIR_REQUIRED")
             return await self.operations.deliver_discord_action(record)
 
         mapping_result = self.store.read_thread_mapping(record.incident_id)
@@ -157,6 +212,19 @@ class DiscordDeliveryAdapter:
             return _known_failure("DISCORD_SERVER_MISMATCH", "Thread mapping does not belong to configured Server", "REPAIR_REQUIRED")
 
         async def guarded_delivery() -> DeliveryOutcome:
+            if not self._can_dispatch(record):
+                return _known_failure("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable", "REPAIR_REQUIRED")
+            if record.action == "CHATOPS_REPLY" and (
+                record.payload.get("thread_id") != thread_id
+                or record.payload.get("server_id") != server_id
+            ):
+                return _known_failure("DISCORD_SCOPE_MISMATCH", "Reply destination changed", "REPAIR_REQUIRED")
+            context = await self.operations.read_thread_context(server_id, thread_id)
+            if isinstance(context, Failure):
+                return _known_failure("DISCORD_THREAD_CONTEXT_UNAVAILABLE", "Thread state could not be confirmed", "REPAIR_REQUIRED")
+            if context.value["server_id"] != server_id or context.value["thread_id"] != thread_id:
+                return _known_failure("DISCORD_THREAD_IDENTITY_MISMATCH", "Thread context identity changed", "REPAIR_REQUIRED")
+
             scope = await asyncio.to_thread(
                 self.scope.resolve_thread_incident, server_id, thread_id
             )
@@ -172,12 +240,6 @@ class DiscordDeliveryAdapter:
                 return _known_failure("DISCORD_CLOSE_NOT_AUTHORIZED", "Only a formally CLOSED Incident can close its Thread", "REPAIR_REQUIRED")
             if not is_closing and incident.value["status"] == "CLOSED":
                 return _known_failure("DISCORD_INCIDENT_CLOSED", "No non-closing delivery is allowed after Incident closure", "NON_RETRYABLE")
-
-            context = await self.operations.read_thread_context(server_id, thread_id)
-            if isinstance(context, Failure):
-                return _known_failure("DISCORD_THREAD_CONTEXT_UNAVAILABLE", "Thread state could not be confirmed", "REPAIR_REQUIRED")
-            if context.value["server_id"] != server_id or context.value["thread_id"] != thread_id:
-                return _known_failure("DISCORD_THREAD_IDENTITY_MISMATCH", "Thread context identity changed", "REPAIR_REQUIRED")
             if record.action == "LOCK_THREAD" and context.value["locked"]:
                 return DeliveryOutcome("DELIVERED", external_id=thread_id)
             if record.action == "ARCHIVE_THREAD" and context.value["archived"]:
@@ -186,23 +248,23 @@ class DiscordDeliveryAdapter:
                 context.value["locked"] or context.value["archived"]
             ):
                 return _known_failure("DISCORD_THREAD_CLOSED", "Thread is locked or archived", "NON_RETRYABLE")
+            if not self._can_dispatch(record):
+                return _known_failure("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable", "REPAIR_REQUIRED")
             return await self.operations.deliver_discord_action(record)
 
-        if record.action == "CHATOPS_REPLY":
-            # The M1 client calls the durable dispatcher while it already owns
-            # this exact sequencer slot; acquiring it again would deadlock.
-            return await guarded_delivery()
         async with self.sequencer.sequence(thread_id):
             return await guarded_delivery()
 
     def reconcile(self, record: DeliveryRecord) -> Reconciliation:
+        if not self._can_dispatch(record):
+            return Reconciliation("UNKNOWN", error=_error("DISPATCH_NOT_AUTHORIZED", "External dispatch is unavailable"))
         if record.target != "DISCORD":
             return Reconciliation("AMBIGUOUS", error=_error("DISCORD_TARGET_MISMATCH", "Discord adapter received a non-Discord obligation"))
         try:
             future = asyncio.run_coroutine_threadsafe(
-                self.operations.reconcile_discord_action(record), self.loop
+                self._track(self._reconcile_on_loop, record), self.loop
             )
-            return future.result()
+            return self._wait(future)
         except Exception as exc:
             return Reconciliation(
                 "UNKNOWN",

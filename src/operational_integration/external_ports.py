@@ -24,10 +24,13 @@ class SqliteExternalDelivery:
         self,
         store: AdapterStore,
         adapters: Mapping[DeliveryTarget, ExternalActionAdapter],
+        *, coordinator: DeliveryCoordinator | None = None,
+        authorized=lambda: True,
     ) -> None:
         self.store = store
         self.adapters = dict(adapters)
-        self.coordinator = DeliveryCoordinator(store)
+        self.coordinator = coordinator or DeliveryCoordinator(store)
+        self.authorized = authorized
 
     def read_mapping(self, incident_id: str, target: DeliveryTarget) -> Result[MappingReference]:
         return self.store.read_mapping(incident_id, target)
@@ -38,6 +41,8 @@ class SqliteExternalDelivery:
     def reconcile_delivery(
         self, incident_id: str, target: DeliveryTarget, delivery_id: str
     ) -> Result[DeliveryState]:
+        if not self.authorized():
+            return _failure(FailureStatus.UNAVAILABLE, "DISPATCH_NOT_AUTHORIZED", "External reconciliation is unavailable")
         adapter = self.adapters.get(target)
         if adapter is None:
             return Failure(
