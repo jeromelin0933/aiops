@@ -1,0 +1,41 @@
+# Template only. Copy to a local, untracked Host file and replace placeholders.
+# Never put Jira API tokens, Discord bot tokens, or real database paths in Git.
+
+[integration]
+data_mode = "<confirmed-mode>" # LIVE_PRODUCT / DEVELOPMENT_TEST / RECORDED_OFFLINE
+allow_development_dispatch = false
+allow_live_dispatch = false
+adapter_db_path = "<durable-local-path>/operational-integration.sqlite3"
+poll_interval_seconds = 15
+
+[jira]
+base_url = "https://<site>.atlassian.net"
+project_key = "<project-key>"
+issue_type_id = "<verified-issue-type-id>"
+service_id_env = "JIRA_SERVICE_ID"
+api_token_env = "JIRA_API_TOKEN"
+status_to_do = "<verified-status-id>"
+status_in_progress = "<verified-status-id>"
+status_waiting_for_review = "<verified-status-id>"
+status_done = "<verified-status-id>"
+transition_to_do = "<verified-transition-id>"
+transition_in_progress = "<verified-transition-id>"
+transition_waiting_for_review = "<verified-transition-id>"
+transition_done = "<verified-transition-id>"
+
+[discord]
+bot_token_env = "DISCORD_BOT_TOKEN"
+server_id = "<server-id>"
+channel_id = "<channel-id>"
+bot_user_id = "<verified-bot-user-id>"
+
+[dashboard]
+base_url = "http://localhost:<port>"
+detail_path = "<PM-confirmed-path>/{incident_id}"
+
+[profiles]
+# Map frozen Domain actor profile IDs to verified Jira accountId values.
+"engineer-a" = "<jira-account-id>"
+"engineer-b" = "<jira-account-id>"
+"engineer-c" = "<jira-account-id>"
+supervisor = "<jira-account-id>"

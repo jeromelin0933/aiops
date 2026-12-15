@@ -1,0 +1,10 @@
+# Dedicated Discord transport test destination. The IDs were supplied by the
+# operator. This config contains no credentials and uses a synthetic Incident.
+server_id = "1580992001128669188"
+channel_id = "1581313581327065099"
+thread_id = "1581313721517744152"
+bot_user_id = "1580993167094845492"
+test_incident_id = "DISCORD-TRANSPORT-TEST"
+
+# The Bot token must be provided through the local DISCORD_BOT_TOKEN
+# environment variable when the script is run. Never add it to this file.
