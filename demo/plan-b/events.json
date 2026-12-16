@@ -1,0 +1,33 @@
+{
+  "native": [
+    {"event_id": "EVT-PLAN-B-SMOKE", "source_ip": "203.0.113.81", "service_name": "plan-b-demo-smoke", "severity": "HIGH"},
+    {"event_id": "EVT-PLAN-B-REHEARSAL", "source_ip": "203.0.113.82", "service_name": "plan-b-demo-rehearsal", "severity": "HIGH"},
+    {"event_id": "EVT-PLAN-B-FINAL-1", "source_ip": "203.0.113.83", "service_name": "plan-b-demo-final-1", "severity": "CRITICAL"},
+    {"event_id": "EVT-PLAN-B-FINAL-2", "source_ip": "203.0.113.84", "service_name": "plan-b-demo-final-2", "severity": "HIGH"}
+  ],
+  "scenario": {
+    "event_type": "cross_service_failure",
+    "service_name": "api-gateway",
+    "downstream_service": "core-db",
+    "severity": "HIGH",
+    "triggered_features": {
+      "affected_services": ["api-gateway", "core-db"]
+    },
+    "raw_log_sample": [
+      {"service_name": "api-gateway", "message": "Synthetic observed request duration 4500 ms; no causal attribution"}
+    ]
+  },
+  "scenario_runs": [
+    ["EVT-PLAN-B-GATEWAY-REHEARSAL", "plan-b-gateway-latency-rehearsal"],
+    ["EVT-PLAN-B-GATEWAY-FINAL-1", "plan-b-gateway-latency-final-1"],
+    ["EVT-PLAN-B-GATEWAY-FINAL-2", "plan-b-gateway-latency-final-2"]
+  ],
+  "external_scenario_runs": [
+    ["EVT-PLAN-B-GATEWAY-PM-TRAINING", "plan-b-gateway-latency-pm-training"],
+    ["EVT-PLAN-B-GATEWAY-OPERATOR-PRACTICE", "plan-b-gateway-latency-operator-practice"],
+    ["EVT-PLAN-B-GATEWAY-EMERGENCY", "plan-b-gateway-latency-emergency"]
+  ],
+  "external": [
+    {"event_id": "EVT-PLAN-B-EXTERNAL", "source_ip": "203.0.113.85", "service_name": "plan-b-demo-external", "severity": "HIGH"}
+  ]
+}

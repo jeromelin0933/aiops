@@ -312,6 +312,25 @@ def test_handler_failure_never_bypasses_final_guard():
         subject.close()
 
 
+def test_missing_rca_sends_only_a_guarded_availability_notice():
+    unavailable = Failure(FailureStatus.UNAVAILABLE, {
+        **failure().error, "source": "RCA", "code": "RCA_SOURCE_UNAVAILABLE",
+    })
+    for latest, expected in (("IN_PROGRESS", True), ("CLOSED", False)):
+        reads = FakeReads(Found(incident()), Found(incident(latest)))
+        transport = FakeTransport()
+        subject = client(reads=reads, handler=FakeHandler(unavailable), transport=transport)
+        try:
+            assert asyncio.run(subject.on_message(message())) is expected
+            if expected:
+                assert len(transport.sent) == 1
+                assert "RCA" in transport.sent[0][2] and "沒有可讀" in transport.sent[0][2]
+            else:
+                assert transport.sent == []
+        finally:
+            subject.close()
+
+
 def test_worker_capacity_is_bounded_and_loop_remains_responsive():
     entered, release = threading.Event(), threading.Event()
     handler = FakeHandler(entered=entered, release=release)

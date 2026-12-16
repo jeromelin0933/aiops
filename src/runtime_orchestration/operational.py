@@ -68,7 +68,10 @@ class _AuthorizedProvider:
         self._budget = budget
 
     def select(self, question, tools):
-        return self._call(self._provider.select, question, tools)
+        calls = self._call(self._provider.select, question, tools)
+        if isinstance(calls, tuple):
+            _LOGGER.info("ChatOps selected tools=%s", [getattr(call, "name", None) for call in calls])
+        return calls
 
     def compose(self, question, facts, citations):
         return self._call(self._provider.compose, question, facts, citations)

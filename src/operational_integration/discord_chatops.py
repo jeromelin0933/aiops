@@ -62,6 +62,8 @@ def _failure_notice(result: Failure) -> str | None:
     source, code = result.error["source"], result.error["code"]
     if source == "PRODUCT" and result.status == FailureStatus.NOT_FOUND and code == "RESOURCE_NOT_FOUND":
         return "目前找不到可供回答的相關資料。"
+    if source == "RCA" and result.status == FailureStatus.UNAVAILABLE and code == "RCA_SOURCE_UNAVAILABLE":
+        return "此事故目前沒有可讀的 RCA 來源。可改問事故的嚴重程度、狀態、負責人或相關異常事件。"
     if source != "CHATOPS":
         return None
     if result.status == FailureStatus.UNAVAILABLE:
@@ -247,6 +249,11 @@ class DiscordChatOpsClient:
                 if result is None:
                     generation_reserved = False
                     return False
+                if isinstance(result, Failure):
+                    _LOGGER.info("Discord ChatOps handler message_id=%s status=%s source=%s code=%s",
+                                 message.message_id, result.status, result.error["source"], result.error["code"])
+                else:
+                    _LOGGER.info("Discord ChatOps handler message_id=%s status=FOUND", message.message_id)
             # Handler latency does not occupy the serialized send sequence.
             # Durable sends acquire the coordinator first, then sequence at the adapter.
             sequence = (self.sequencer.sequence(message.thread_id)
@@ -325,10 +332,14 @@ class DiscordChatOpsClient:
                         request, reply, before_deliver=final_guard
                     )
                     if isinstance(durable, Failure):
+                        _LOGGER.info("Discord ChatOps delivery message_id=%s source=%s code=%s",
+                                     message.message_id, durable.error["source"], durable.error["code"])
                         return False
                     # A persisted obligation can resume without another generation.
                     generation_reserved = False
                     sent = durable.value["status"] == "DELIVERED"
+                    _LOGGER.info("Discord ChatOps delivery message_id=%s status=%s",
+                                 message.message_id, durable.value["status"])
                     return sent
                 # Once the external send starts, a raised exception has an
                 # unknown outcome. Keep the ID reserved for this process so a
@@ -353,6 +364,8 @@ class DiscordChatOpsClient:
             )
             return False
         finally:
+            if not sent:
+                _LOGGER.info("Discord ChatOps no reply message_id=%s stage=%s", message.message_id, stage)
             # Before generation a new event can retry. After generation, only
             # release the ID when a stored obligation can resume without the model.
             if not generation_reserved and not sent and not send_started:
@@ -365,6 +378,8 @@ class DiscordChatOpsClient:
     ) -> tuple[str, IncidentDetail] | None:
         scope = self._scope.resolve_thread_incident(server_id, thread_id)
         if isinstance(scope, Failure):
+            _LOGGER.info("Discord ChatOps scope thread_id=%s source=%s code=%s",
+                         thread_id, scope.error["source"], scope.error["code"])
             return None
         incident_id = scope.value
         incident = self._reads.read_incident(incident_id)

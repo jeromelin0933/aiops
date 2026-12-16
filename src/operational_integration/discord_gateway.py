@@ -78,7 +78,13 @@ class DiscordGateway:
         async def on_message(message):
             if (not self._accepting or not self._can_use_transport()
                     or not self._is_destination_thread(message.channel)):
+                if not message.author.bot and any(user.id == self._bot for user in message.mentions):
+                    _LOGGER.info("Discord ChatOps mention rejected at gateway message_id=%s channel_id=%s",
+                                 message.id, message.channel.id)
                 return
+            if not message.author.bot and any(user.id == self._bot for user in message.mentions):
+                _LOGGER.info("Discord ChatOps mention admitted message_id=%s thread_id=%s",
+                             message.id, message.channel.id)
             task = asyncio.current_task()
             self._callbacks.add(task)
             try:
